@@ -7,11 +7,31 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth import logout
 from django.contrib.auth.views import LoginView
 from django.contrib import messages
+from django.contrib.messages import get_messages
+from django.urls import reverse
+from urllib.parse import urlencode
 from django.db.models import Q
+from django.db import transaction
 from django.core.exceptions import ValidationError
 from django.core.files.images import get_image_dimensions
 from django.core.validators import validate_image_file_extension
-from .models import Item
+from .models import Item, ItemImage
+
+def can_manage_item(user, item):
+    if not user.is_authenticated: return False
+    try: role = user.profile.role
+    except Exception: role = None
+    return item.owner_id == user.id or user.is_staff or user.is_superuser or role in ('moderator', 'admin')
+
+def parse_price(value):
+    from decimal import Decimal, InvalidOperation
+    if not isinstance(value, (str, int, float, Decimal)) or isinstance(value, bool): raise ValueError('Price must be numeric.')
+    raw = str(value).strip()
+    if not raw: raise ValueError('Price is required.')
+    try: price = Decimal(raw)
+    except InvalidOperation: raise ValueError('Invalid price.')
+    if not price.is_finite() or price < 0 or price > Decimal('9999999999.99') or price.as_tuple().exponent < -2: raise ValueError('Invalid price.')
+    return price
 
 # HTML Template Page Views
 
@@ -28,10 +48,77 @@ def mail(request):
     return render(request, 'main/mail.html')
 
 def search(request):
-    return render(request, 'main/search.html')
+    return render(request, 'main/search.html', {'categories': Item.CATEGORY_CHOICES, 'subcategories': Item.SUBCATEGORY_CHOICES})
+
+def catalog(request):
+    return render(request, 'main/catalog.html', {'categories': Item.CATEGORY_CHOICES, 'subcategories': Item.SUBCATEGORY_CHOICES})
+
+def item_detail(request, item_id):
+    item = get_object_or_404(Item, pk=item_id, is_available=True)
+    return render(request, 'main/item_detail.html', {'item': item, 'gallery': item.gallery_images(), 'can_view_contact': request.user.is_authenticated, 'can_manage': can_manage_item(request.user, item)})
+
+@login_required
+def edit_item(request, item_id):
+    item = get_object_or_404(Item, pk=item_id)
+    if not can_manage_item(request.user, item): return JsonResponse({'success':False,'error':'Permission denied.'}, status=403)
+    from .forms import ItemForm
+    form = ItemForm(request.POST or None, request.FILES or None, instance=item)
+    if request.method == 'POST' and form.is_valid():
+        existing=list(item.images.all())
+        keep_ids=request.POST.getlist('keep_image')
+        legacy_keep='legacy' in keep_ids
+        if item.image and not existing and legacy_keep:
+            from django.core.files.base import ContentFile
+            # Copy legacy image into gallery only after validation and within the transaction below.
+            kept=[]
+        else:
+            valid_ids={str(photo.pk) for photo in existing}
+            if any(value not in valid_ids for value in keep_ids): form.add_error('images','Invalid existing photo selection.')
+            kept=[next(photo for photo in existing if str(photo.pk)==value) for value in keep_ids if value in valid_ids]
+        uploads=form.cleaned_data['images']
+        if len(kept)+len(uploads)>3: form.add_error('images','No more than 3 total photos are allowed.')
+        if not form.errors:
+            with transaction.atomic():
+                item=form.save()
+                if legacy_keep and item.image and not existing:
+                    item.images.create(image=item.image.name, position=0, is_primary=True)
+                    item.image.delete(save=False); item.save(update_fields=['image'])
+                item.images.exclude(pk__in=[photo.pk for photo in kept]).delete()
+                for pos,photo in enumerate(kept):
+                    photo.position=pos; photo.is_primary=(pos==0); photo.save(update_fields=['position','is_primary'])
+                for pos,file in enumerate(uploads,start=len(kept)): ItemImage.objects.create(item=item,image=file,position=pos,is_primary=(pos==0 and not kept))
+            return redirect('item_detail', item_id=item.pk)
+    return render(request, 'main/create_post.html', {'form': form, 'item': item, 'gallery': item.gallery_images()})
+
+@login_required
+@require_POST
+def delete_item(request, item_id):
+    item = get_object_or_404(Item, pk=item_id)
+    if not can_manage_item(request.user, item): return JsonResponse({'success':False,'error':'Permission denied.'}, status=403)
+    item.is_available = False
+    item.save(update_fields=['is_available', 'updated_at'])
+    return redirect('index')
 
 def wishlist(request):
-    return render(request, 'main/wishlist.html')
+    if not request.user.is_authenticated:
+        return redirect(f"{reverse('account')}?{urlencode({'next': request.get_full_path()})}")
+    items = request.user.wishlisted_items.filter(is_available=True).only(
+        'id', 'title', 'description', 'category', 'subcategory', 'condition',
+        'listing_type', 'price', 'image', 'created_at'
+    )
+    return render(request, 'main/wishlist.html', {'items': items})
+
+@login_required
+@require_POST
+def wishlist_toggle(request, item_id):
+    item = get_object_or_404(Item, pk=item_id, is_available=True)
+    if item.wishlisted_by.filter(pk=request.user.pk).exists():
+        item.wishlisted_by.remove(request.user)
+        messages.success(request, 'Listing removed from wishlist.')
+    else:
+        item.wishlisted_by.add(request.user)
+        messages.success(request, 'Listing added to wishlist.')
+    return redirect(request.POST.get('next') or 'wishlist')
 
 def account(request):
     from .forms import EmailAuthenticationForm
@@ -47,7 +134,8 @@ def create_post(request):
         item = form.save(commit=False)
         item.owner = request.user
         item.save()
-        messages.success(request, 'Your listing has been published.')
+        for pos, uploaded in enumerate(form.cleaned_data.get('images', [])):
+            ItemImage.objects.create(item=item, image=uploaded, position=pos, is_primary=(pos == 0))
         return redirect('account')
     return render(request, 'main/create_post.html', {'form': form})
 
@@ -114,23 +202,55 @@ def api_items(request):
         query = request.GET.get('search', '').strip()
         category = request.GET.get('category', '').strip()
         listing_type = request.GET.get('type', '').strip()
+        if listing_type and listing_type not in dict(Item.TYPE_CHOICES): return JsonResponse({'success':False,'error':'Invalid listing type.'}, status=400)
+        subcategory = request.GET.get('subcategory', '').strip()
+        condition = request.GET.get('condition', '').strip()
+        minimum, maximum = request.GET.get('min_price', '').strip(), request.GET.get('max_price', '').strip()
+        ordering = request.GET.get('ordering', '-created_at')
 
-        items = Item.objects.filter(is_available=True)
+        items = Item.objects.filter(is_available=True).only(
+            'id', 'title', 'description', 'category', 'subcategory', 'condition',
+            'listing_type', 'price', 'image', 'is_available', 'created_at', 'updated_at', 'contact'
+        )
 
         if query:
             items = items.filter(
-                Q(title__icontains=query) |
-                Q(description__icontains=query) |
-                Q(contact__icontains=query)
+                Q(title__icontains=query) | Q(description__icontains=query)
             )
 
         if category:
+            if category not in dict(Item.CATEGORY_CHOICES):
+                return JsonResponse({'success': False, 'error': 'Invalid category.'}, status=400)
             items = items.filter(category=category)
+        if subcategory:
+            if not category:
+                category = next((key for key, values in Item.SUBCATEGORY_CHOICES.items() if subcategory in dict(values)), '')
+            if subcategory not in dict(Item.SUBCATEGORY_CHOICES.get(category, [])):
+                return JsonResponse({'success': False, 'error': 'Invalid subcategory.'}, status=400)
+            items = items.filter(subcategory=subcategory)
+        if condition:
+            if condition not in dict(Item.CONDITION_CHOICES):
+                return JsonResponse({'success': False, 'error': 'Invalid condition.'}, status=400)
+            items = items.filter(condition=condition)
+        from decimal import Decimal, InvalidOperation
+        try:
+            if minimum: items = items.filter(price__gte=Decimal(minimum))
+            if maximum: items = items.filter(price__lte=Decimal(maximum))
+        except (InvalidOperation, ValueError):
+            return JsonResponse({'success': False, 'error': 'Invalid price range.'}, status=400)
         if listing_type in dict(Item.TYPE_CHOICES):
             items = items.filter(listing_type=listing_type)
 
-        data = [item.to_dict() for item in items]
-        return JsonResponse({'success': True, 'count': len(data), 'items': data}, status=200)
+        if ordering not in ('-created_at', 'created_at', 'price', '-price', 'title'):
+            return JsonResponse({'success': False, 'error': 'Invalid ordering.'}, status=400)
+        items = items.order_by(ordering)
+        try: page = max(1, int(request.GET.get('page', '1')))
+        except ValueError: return JsonResponse({'success': False, 'error': 'Invalid page.'}, status=400)
+        from django.core.paginator import Paginator
+        paginator = Paginator(items, 12)
+        selected = paginator.get_page(page)
+        data = [item.to_public_dict(request.user.is_authenticated) for item in selected]
+        return JsonResponse({'success': True, 'count': paginator.count, 'items': data, 'page': selected.number, 'pages': paginator.num_pages}, status=200)
 
     elif request.method == 'POST':
         if not request.user.is_authenticated:
@@ -142,18 +262,19 @@ def api_items(request):
             else:
                 body = request.POST
 
-            title = body.get('title', '').strip()
-            description = body.get('description', '').strip()
-            category = body.get('category', 'other').strip()
-            contact = body.get('contact', '').strip()
-            listing_type = body.get('type', 'Sale').strip()
-            price = body.get('price') or None
-            image = request.FILES.get('image')
-            if image:
-                if image.size > 5 * 1024 * 1024:
-                    return JsonResponse({'success': False, 'error': 'Image must be 5 MB or smaller.'}, status=400)
-                validate_image_file_extension(image)
-                get_image_dimensions(image)
+            if not isinstance(body, dict) and request.content_type == 'application/json': return JsonResponse({'success':False,'error':'JSON body must be an object.'}, status=400)
+            def text_value(key, default=''):
+                value=body.get(key, default)
+                if not isinstance(value, str): raise ValueError(f'{key} must be text.')
+                return value.strip()
+            title=text_value('title'); description=text_value('description'); category=text_value('category','other'); contact=text_value('contact'); listing_type=text_value('type','Sale')
+            subcategory=text_value('subcategory') or None; condition=text_value('condition') or None
+            price=parse_price(body.get('price'))
+            from .forms import validate_item_image
+            images=request.FILES.getlist('images') or request.FILES.getlist('image')
+            if len(images)>3: return JsonResponse({'success':False,'error':'Upload no more than 3 images.'}, status=400)
+            for uploaded in images: validate_item_image(uploaded)
+            image=images[0] if images else None
 
             if not title:
                 return JsonResponse({'success': False, 'error': 'Field "title" is required.'}, status=400)
@@ -165,12 +286,16 @@ def api_items(request):
                 return JsonResponse({'success': False, 'error': 'Invalid listing type.'}, status=400)
             if category not in dict(Item.CATEGORY_CHOICES):
                 return JsonResponse({'success': False, 'error': 'Invalid category.'}, status=400)
-            # Validate category against model choices
-
+            if subcategory and subcategory not in dict(Item.SUBCATEGORY_CHOICES.get(category, [])):
+                return JsonResponse({'success': False, 'error': 'Invalid subcategory.'}, status=400)
+            if condition and condition not in dict(Item.CONDITION_CHOICES):
+                return JsonResponse({'success': False, 'error': 'Invalid condition.'}, status=400)
             item = Item.objects.create(
                 title=title,
                 description=description,
                 category=category,
+                subcategory=subcategory,
+                condition=condition,
                 contact=contact,
                 owner=request.user,
                 listing_type=listing_type,
@@ -178,10 +303,11 @@ def api_items(request):
                 image=image,
                 is_available=True
             )
+            for pos, uploaded in enumerate(images): ItemImage.objects.create(item=item, image=uploaded, position=pos, is_primary=(pos == 0))
 
             return JsonResponse({'success': True, 'item': item.to_dict()}, status=201)
 
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, ValueError, ValidationError):
             return JsonResponse({'success': False, 'error': 'Invalid JSON body.'}, status=400)
         except Exception as e:
             import logging
@@ -205,31 +331,55 @@ def api_item_detail(request, item_id):
     item = get_object_or_404(Item, pk=item_id)
 
     if request.method == 'GET':
-        return JsonResponse({'success': True, 'item': item.to_dict()}, status=200)
+        return JsonResponse({'success': True, 'item': item.to_public_dict(request.user.is_authenticated)}, status=200)
 
     elif request.method in ('PUT', 'PATCH'):
         if not request.user.is_authenticated:
             return JsonResponse({'success': False, 'error': 'Authentication required.'}, status=401)
-        if item.owner_id != request.user.id:
+        if not can_manage_item(request.user, item):
             return JsonResponse({'success': False, 'error': 'Permission denied.'}, status=403)
         try:
             body = json.loads(request.body.decode('utf-8'))
+            if not isinstance(body, dict): raise ValueError('JSON body must be an object.')
             for key in ('title', 'description', 'contact'):
                 if key in body:
-                    setattr(item, key, str(body[key]).strip())
-            if 'category' in body and body['category'] in dict(Item.CATEGORY_CHOICES): item.category = body['category']
-            if 'type' in body and body['type'] in dict(Item.TYPE_CHOICES): item.listing_type = body['type']
-            if 'price' in body: item.price = body['price'] or None
+                    if not isinstance(body[key], str): raise ValueError(f'{key} must be text.')
+                    value=body[key].strip()
+                    if key in ('title','contact') and not value: raise ValueError(f'{key} is required.')
+                    setattr(item, key, value)
+            if 'category' in body:
+                if body['category'] not in dict(Item.CATEGORY_CHOICES): raise ValueError('Invalid category')
+                item.category = body['category']
+            if 'subcategory' in body:
+                sub = body['subcategory'] or None
+                if sub and sub not in dict(Item.SUBCATEGORY_CHOICES.get(item.category, [])): raise ValueError('Invalid subcategory')
+                item.subcategory = sub
+            if 'condition' in body:
+                cond = body['condition'] or None
+                if cond and cond not in dict(Item.CONDITION_CHOICES): raise ValueError('Invalid condition')
+                item.condition = cond
+            if 'type' in body:
+                if body['type'] not in dict(Item.TYPE_CHOICES): raise ValueError('Invalid listing type')
+                item.listing_type = body['type']
+            if 'price' in body:
+                from decimal import Decimal, InvalidOperation
+                item.price = parse_price(body['price'])
+            if request.FILES:
+                from .forms import validate_item_image
+                uploads=request.FILES.getlist('images')
+                if item.images.count()+len(uploads)>3: raise ValueError('No more than 3 images are allowed.')
+                for file in uploads: validate_item_image(file)
+                for index,file in enumerate(uploads, item.images.count()): ItemImage.objects.create(item=item,image=file,position=index,is_primary=(index==0))
             item.save()
-            return JsonResponse({'success': True, 'item': item.to_dict()})
-        except (json.JSONDecodeError, ValueError, TypeError):
-            return JsonResponse({'success': False, 'error': 'Invalid item data.'}, status=400)
+            return JsonResponse({'success': True, 'item': item.to_public_dict(True)})
+        except (json.JSONDecodeError, ValueError, TypeError, ValidationError) as exc:
+            return JsonResponse({'success': False, 'error': str(exc) or 'Invalid item data.'}, status=400)
 
     elif request.method == 'DELETE':
         if not request.user.is_authenticated:
             return JsonResponse({'success': False, 'error': 'Authentication required.'}, status=401)
         role = getattr(getattr(request.user, 'profile', None), 'role', None)
-        if item.owner_id != request.user.id and role not in ('moderator', 'admin'):
+        if not can_manage_item(request.user, item):
             return JsonResponse({'success': False, 'error': 'Permission denied.'}, status=403)
         item.is_available = False
         item.save()
@@ -249,5 +399,8 @@ class UniSwapLoginView(LoginView):
 
 @require_POST
 def logout_view(request):
+    # Consume and clear messages from the authenticated session before logout.
+    storage = get_messages(request)
+    list(storage)
     logout(request)
     return redirect('account')

@@ -37,7 +37,7 @@
     </section>
 
     <section class="search-row">
-        <a href="{% url 'index' %}" class="btn-categories">← Back</a>
+            <a href="{% url 'index' %}" class="back-btn" aria-label="Back to Marketplace" title="Back to Marketplace"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg></a>
         <div class="search-box">
             <input type="text" id="searchInput" placeholder="Search by name or description">
             <button type="button" id="searchBtn" aria-label="Search">
@@ -58,6 +58,10 @@
             <button type="button" class="filter-pill" data-category="clothing">Clothing</button>
             <button type="button" class="filter-pill" data-category="services">Services</button>
             <button type="button" class="filter-pill" data-category="other">Other</button>
+        </div>
+        <div class="catalog-filters search-filters">
+            <select id="searchSubcategory"><option value="">All subcategories</option><option value="textbooks">Textbooks</option><option value="fiction">Fiction</option><option value="nonfiction">Non-fiction</option><option value="notes">Notes &amp; Study Materials</option><option value="laptops">Laptops</option><option value="phones">Phones</option><option value="tablets">Tablets</option><option value="accessories">Accessories</option><option value="monitors">Monitors</option><option value="audio">Audio</option><option value="shoes">Shoes</option><option value="bags">Bags</option><option value="merch">University Merch</option><option value="tutoring">Tutoring</option><option value="design">Design</option><option value="technical_help">Technical Help</option><option value="other_services">Other Services</option></select>
+            <select id="searchCondition"><option value="">Any condition</option><option value="new">New</option><option value="used">Used</option></select>
         </div>
 
         <div class="posts-grid" id="searchResults">
@@ -89,55 +93,45 @@ document.addEventListener('DOMContentLoaded', function () {
 
     let currentCategory = 'all';
     let currentSearch = '';
+    const subcategoryFilter=document.getElementById('searchSubcategory'),conditionFilter=document.getElementById('searchCondition');
+    const initialParams=new URLSearchParams(location.search); currentSearch=initialParams.get('search')||''; currentCategory=initialParams.get('category')||'all'; searchInput.value=currentSearch;
 
     // Helper to render card
     function createCardHTML(item) {
         const title = item.title || 'No Title';
         const desc = item.description || title;
         const category = item.category_display || item.category || 'General';
-        const contact = item.contact || 'UniSwap';
 
-        return `
-            <div class="post-card js-open-modal" data-id="${item.id || ''}" title="${title}">
-                <div class="post-image-wrapper">
-                    <img src="/static/main/img/ipad_card.png" class="post-image-placeholder" alt="${title}">
-                </div>
-                <div class="post-info">
-                    <p class="post-desc">${desc}</p>
-                    <span class="post-price">${contact}</span>
-                </div>
-            </div>
-        `;
+        const card = document.createElement('article'); card.className='post-card'; card.tabIndex=0; card.setAttribute('role','link'); card.setAttribute('aria-label',`Open ${title}`);
+        const media=document.createElement('div'); media.className='post-image-wrapper'; const image=document.createElement('img'); image.className='post-image-placeholder'; image.alt=title; image.src=item.image_url||'/static/main/img/ipad_card.png'; image.addEventListener('error',()=>{image.src='/static/main/img/ipad_card.png';image.onerror=null;}); media.append(image);
+        const heading=document.createElement('h3'); heading.className='post-title'; heading.textContent=title;
+        const description=document.createElement('p'); description.className='post-desc'; description.textContent=desc;
+        const meta=document.createElement('span'); meta.className='post-price'; meta.textContent=[item.type_display,item.price?`${item.price} ₸`:'Price on request',item.condition_display].filter(Boolean).join(' · ');
+        card.append(media,heading,description,meta); const go=()=>location.href=`/items/${encodeURIComponent(item.id)}/`; card.addEventListener('click',go); card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}}); return card;
     }
 
     // Load items from API
     async function loadItems() {
-        searchResults.innerHTML = '<div class="posts-loading-msg">Searching...</div>';
+        const loading=document.createElement('div'); loading.className='posts-loading-msg'; loading.textContent='Searching...'; searchResults.replaceChildren(loading);
 
         try {
-            let url = '/api/items/?';
-            if (currentSearch) {
-                url += `search=${encodeURIComponent(currentSearch)}&`;
-            }
-            if (currentCategory && currentCategory !== 'all') {
-                url += `category=${encodeURIComponent(currentCategory)}&`;
-            }
-
-            const res = await fetch(url);
+            const query=new URLSearchParams(); if(currentSearch)query.set('search',currentSearch); if(currentCategory&&currentCategory!=='all')query.set('category',currentCategory);if(subcategoryFilter.value)query.set('subcategory',subcategoryFilter.value);if(conditionFilter.value)query.set('condition',conditionFilter.value);
+            history.replaceState(null,'',`${location.pathname}?${query}`);
+            const res = await fetch(`/api/items/?${query}`);
             if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
             
             const data = await res.json();
 
             if (data.success && data.items && data.items.length > 0) {
-                searchResults.innerHTML = data.items.map(item => createCardHTML(item)).join('');
+                searchResults.replaceChildren(...data.items.map(item => createCardHTML(item)));
                 resultsCount.textContent = `${data.count} result(s)`;
             } else {
-                searchResults.innerHTML = '<div class="posts-empty-msg">No items found matching your search.</div>';
+        searchResults.replaceChildren(Object.assign(document.createElement('div'),{className:'posts-empty-msg',textContent:'No items found matching your search.'}));
                 resultsCount.textContent = '0 results';
             }
         } catch (err) {
             console.error('Search error:', err);
-            searchResults.innerHTML = '<div class="posts-empty-msg">Error loading results. Please try again.</div>';
+            const error=document.createElement('div'); error.className='posts-empty-msg'; error.textContent='Error loading results. Please try again.'; searchResults.replaceChildren(error);
             resultsCount.textContent = 'Error';
         }
     }
@@ -166,6 +160,8 @@ document.addEventListener('DOMContentLoaded', function () {
             loadItems();
         });
     });
+    [subcategoryFilter,conditionFilter].forEach(filter=>filter.addEventListener('change',loadItems));
+    subcategoryFilter.value=initialParams.get('subcategory')||''; conditionFilter.value=initialParams.get('condition')||'';
 
     // Modal open/close
     document.addEventListener('click', function (e) {

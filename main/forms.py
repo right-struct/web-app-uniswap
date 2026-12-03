@@ -3,6 +3,8 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_image_file_extension
+from PIL import Image as PillowImage
+from decimal import Decimal, InvalidOperation
 from .models import Item
 from django.contrib.auth import get_user_model
 from django.core.validators import validate_email
@@ -66,10 +68,53 @@ class ManagedUserForm(forms.ModelForm):
 
 
 class ItemForm(forms.ModelForm):
+    class MultiFileInput(forms.ClearableFileInput):
+        allow_multiple_selected = True
+    images = forms.FileField(required=False, widget=MultiFileInput(attrs={'multiple': True}))
+    subcategory = forms.ChoiceField(required=False)
     class Meta:
         model = Item
-        fields = ('title', 'description', 'category', 'listing_type', 'price', 'contact', 'image')
+        fields = ('title', 'description', 'category', 'subcategory', 'condition', 'listing_type', 'price', 'contact')
         widgets = {'description': forms.Textarea(attrs={'rows': 5})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        category = (self.data.get(self.add_prefix('category')) if self.is_bound else self.instance.category) or 'other'
+        self.fields['subcategory'].choices = [('', 'Select a subcategory')] + [choice for choices in Item.SUBCATEGORY_CHOICES.values() for choice in choices]
+        self.fields['price'].required = True
+        self.fields['price'].min_value = 0
+
+    def clean_price(self):
+        raw = self.data.get(self.add_prefix('price'), '')
+        if not str(raw).strip(): raise ValidationError('Price is required.')
+        try: value = Decimal(str(raw).strip())
+        except InvalidOperation: raise ValidationError('Enter a valid price.')
+        if not value.is_finite() or value < 0 or value > Decimal('9999999999.99') or value.as_tuple().exponent < -2: raise ValidationError('Invalid price.')
+        return value
+
+    def clean_images(self):
+        files = self.files.getlist('images')
+        if len(files) > 3: raise ValidationError('Upload no more than 3 images.')
+        for file in files: validate_item_image(file)
+        return files
+
+    def clean_title(self):
+        value = self.cleaned_data['title'].strip()
+        if not value: raise ValidationError('Title is required.')
+        return value
+
+    def clean_contact(self):
+        value = self.cleaned_data['contact'].strip()
+        if not value: raise ValidationError('Contact is required.')
+        return value
+
+    def clean(self):
+        data = super().clean()
+        category, subcategory = data.get('category'), data.get('subcategory')
+        if subcategory and subcategory not in dict(Item.SUBCATEGORY_CHOICES.get(category, [])):
+            self.add_error('subcategory', 'Choose a subcategory for the selected category.')
+        data['subcategory'] = subcategory or None
+        return data
 
     def clean_image(self):
         image = self.cleaned_data.get('image')
@@ -82,3 +127,14 @@ class ItemForm(forms.ModelForm):
             except (OSError, ValueError):
                 raise ValidationError('Upload a valid image file.')
         return image
+
+
+def validate_item_image(file):
+    if file.size > 5 * 1024 * 1024: raise ValidationError('Each image must be 5 MB or smaller.')
+    validate_image_file_extension(file, allowed_extensions=['jpg', 'jpeg', 'png', 'webp'])
+    try:
+        with PillowImage.open(file) as image:
+            if image.format not in {'JPEG', 'PNG', 'WEBP'}: raise ValidationError('Use JPEG, PNG, or WebP images.')
+            image.verify()
+    except (OSError, ValueError): raise ValidationError('Upload a valid image file.')
+    finally: file.seek(0)

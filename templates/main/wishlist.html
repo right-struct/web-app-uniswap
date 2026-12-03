@@ -1,12 +1,1 @@
-{% extends 'main/layout.html' %}
-
-{% block title %}Wishlist | UniSwap SDU{% endblock %}
-
-{% block content %}
-<div class="content-wrapper">
-    <a href="{% url 'index' %}" class="back-home-link">&larr; Back to Marketplace</a>
-    <h1>Your Wishlist</h1>
-    <p>Saved swap items and wishlists will be synchronized here once you sign in with your SDU student account.</p>
-    <a href="{% url 'account' %}" class="btn btn-secondary" style="display:inline-block; margin-top: 10px; color: white; background: #212153; padding: 10px 24px; text-decoration: none; border-radius: 2px;">Sign In with SDU ID</a>
-</div>
-{% endblock %}
+{% extends 'main/layout.html' %}{% load static %}{% block title %}Wishlist | UniSwap SDU{% endblock %}{% block extra_css %}<link rel="stylesheet" href="{% static 'main/css/marketplace.css' %}">{% endblock %}{% block content %}<main class="legal-container"><a href="{% url 'index' %}" class="back-btn" aria-label="Back to Marketplace" title="Back to Marketplace"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg></a><header class="listing-page-header"><h1 class="listing-page-title">Your Wishlist</h1></header><div class="posts-grid">{% for item in items %}<article class="post-card"><a href="{% url 'item_detail' item.id %}" class="wishlist-card-link">{% if item.image %}<img class="post-image-placeholder" src="{{ item.image.url }}" alt="{{ item.title }}">{% endif %}<h2 class="post-title">{{ item.title }}</h2><p class="post-desc">{{ item.description }}</p><p class="post-price">{{ item.get_listing_type_display }} · {% if item.price %}{{ item.price }} ₸{% else %}Price on request{% endif %}</p></a><form method="post" action="{% url 'wishlist_toggle' item.id %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'wishlist' %}"><button type="submit" class="btn-categories">Remove</button></form></article>{% empty %}<p class="posts-empty-msg">Your wishlist is empty.</p>{% endfor %}</div></main>{% endblock %}

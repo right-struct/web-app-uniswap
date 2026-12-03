@@ -240,8 +240,8 @@
     background: var(--primary-blue);
     color: var(--white);
     border-radius: 2px;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
-    margin-bottom: 20px;
+    box-shadow: var(--shadow-figma);
+    margin-bottom: 24px;
     transition: opacity 0.2s, transform 0.1s;
 }
 
@@ -285,7 +285,7 @@
             <div class="profile-listings-heading"><h2 id="my-listings-title">My active listings</h2>
             {% if listings|length > 1 %}<div class="carousel-controls"><button type="button" class="carousel-arrow" id="listingsPrev" aria-label="Scroll listings left">‹</button><button type="button" class="carousel-arrow" id="listingsNext" aria-label="Scroll listings right">›</button></div>{% endif %}</div>
             {% if listings %}<div class="listings-carousel" id="listingsCarousel">
-              {% for item in listings %}<a class="profile-listing-card" href="{% url 'api_item_detail' item.id %}" aria-label="View {{ item.title }}">
+              {% for item in listings %}<a class="profile-listing-card" href="{% url 'item_detail' item.id %}" aria-label="View {{ item.title }}">
                 {% if item.image %}<img src="{{ item.image.url }}" alt="{{ item.title }}">{% else %}<div class="profile-listing-no-image">No image</div>{% endif %}
                 <span class="profile-listing-title">{{ item.title }}</span><span class="profile-listing-price">{% if item.price %}{{ item.price }} ₸{% else %}{{ item.get_listing_type_display }}{% endif %}</span><span class="profile-listing-status">{{ item.get_listing_type_display }}</span>
               </a>{% endfor %}

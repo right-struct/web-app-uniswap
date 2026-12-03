@@ -3,18 +3,19 @@
 {% block title %}Create a Post | UniSwap SDU{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'main/css/marketplace.css' %}">{% endblock %}
 {% block content %}
-<main class="container listing-form-page">
-  <a class="back-link" href="{% url 'index' %}">← Back to marketplace</a>
-  <h1 class="categories-title">Create a Post</h1>
+<main class="listing-form-page">
+  <a href="{% url 'index' %}" class="back-btn" aria-label="Back to Marketplace" title="Back to Marketplace"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg></a>
+  <header class="listing-page-header"><h1 class="listing-page-title">Create a Post</h1><p class="legal-subtitle">Publish an item for the SDU community</p></header>
   <form method="post" enctype="multipart/form-data" class="listing-form">
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="form-error-banner">{{ form.non_field_errors }}</div>{% endif %}
-    {% for field in form %}<div class="listing-field"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>{{ field }}{% for error in field.errors %}<div class="form-error">{{ error }}</div>{% endfor %}</div>{% endfor %}
-    <img id="imagePreview" class="listing-image-preview" alt="Selected image preview" hidden>
-    <button class="btn-auth" type="submit">Publish listing</button>
+    {% for field in form %}<div class="listing-field{% if field.errors %} has-errors{% endif %}"{% if field.name == 'subcategory' %} id="subcategoryField"{% endif %}><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>{{ field }}{% for error in field.errors %}<div class="form-error">{{ error }}</div>{% endfor %}</div>{% endfor %}
+    {% if item %}<div class="edit-gallery">{% for photo in gallery %}<label><input type="checkbox" name="keep_image" value="{% if photo.id == item.id and not item.images.exists %}legacy{% else %}{{ photo.id }}{% endif %}" checked> Keep photo {{ forloop.counter }} <img src="{{ photo.image.url }}" alt="Current listing photo"></label>{% endfor %}</div>{% endif %}
+    <div class="listing-field"><label for="id_images">Photos (up to 3 total)</label><input id="id_images" type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple></div>
+    <button class="btn-auth" type="submit">{% if item %}Save changes{% else %}Publish listing{% endif %}</button>
   </form>
 </main>
 {% endblock %}
 {% block extra_js %}<script>
-document.addEventListener('DOMContentLoaded',()=>{const input=document.getElementById('id_image'),preview=document.getElementById('imagePreview');input?.addEventListener('change',()=>{const file=input.files[0];if(!file){preview.hidden=true;preview.removeAttribute('src');return;}preview.src=URL.createObjectURL(file);preview.hidden=false;});});
+document.addEventListener('DOMContentLoaded',()=>{const input=document.getElementById('id_image'),preview=document.getElementById('imagePreview'),category=document.getElementById('id_category'),sub=document.getElementById('id_subcategory'),wrap=document.getElementById('subcategoryField'),labels=Object.fromEntries(Array.from(sub.options).map(o=>[o.value,o.text]));function update(){const allowed={books:['textbooks','fiction','nonfiction','notes'],electronics:['laptops','phones','tablets','accessories','monitors','audio'],clothing:['clothing','shoes','bags','merch'],services:['tutoring','design','technical_help','other_services']}[category.value]||[];const selected=sub.value;sub.replaceChildren(new Option('Select a subcategory',''),...allowed.map(v=>new Option(labels[v],v)));wrap.hidden=!allowed.length;if(allowed.includes(selected))sub.value=selected;}category?.addEventListener('change',update);update();input?.addEventListener('change',()=>{const file=input.files[0];if(!file){preview.hidden=true;preview.removeAttribute('src');return;}preview.src=URL.createObjectURL(file);preview.hidden=false;});});
 </script>{% endblock %}

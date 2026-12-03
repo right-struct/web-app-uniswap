@@ -28,7 +28,7 @@
 
         <div class="nav-pill-group">
             <a href="{% url 'search' %}">SEARCH</a>
-            <button type="button" class="js-open-modal">WISHLIST</button>
+            <a href="{% url 'wishlist' %}">WISHLIST</a>
             <a href="{% url 'account' %}">ACCOUNT</a>
         </div>
     </header>
@@ -74,7 +74,7 @@
                 </div>
                 <span class="category-label">Materials</span>
             </div>
-            <div class="category-item" data-category="electronics" role="button" tabindex="0">
+            <div class="category-item" data-category="electronics" data-subcategory="laptops" role="button" tabindex="0">
                 <div class="category-circle">
                     <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#F3A367" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
@@ -83,7 +83,7 @@
                 </div>
                 <span class="category-label">Laptops</span>
             </div>
-            <div class="category-item" data-category="electronics" role="button" tabindex="0">
+            <div class="category-item" data-category="electronics" data-subcategory="phones" role="button" tabindex="0">
                 <div class="category-circle">
                     <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#F3A367" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <rect x="6" y="2" width="12" height="20" rx="2"></rect>
@@ -102,7 +102,7 @@
                 </div>
                 <span class="category-label">Other</span>
             </div>
-            <div class="category-item" data-category="all" role="button" tabindex="0">
+            <a class="category-item" href="{% url 'catalog' %}">
                 <div class="category-circle">
                     <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#F3A367" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <!-- Universal quantifier ∀ (All) -->
@@ -111,7 +111,7 @@
                     </svg>
                 </div>
                 <span class="category-label">All</span>
-            </div>
+            </a>
         </div>
     </section>
 

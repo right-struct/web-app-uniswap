@@ -1,0 +1,1 @@
+document.addEventListener('DOMContentLoaded',()=>{const main=document.getElementById('detailMainImage');document.querySelectorAll('.detail-thumb').forEach(button=>button.addEventListener('click',()=>{if(!main)return;main.src=button.dataset.image;document.querySelectorAll('.detail-thumb').forEach(x=>x.classList.toggle('active',x===button));}));});
