@@ -269,7 +269,7 @@ def api_items(request):
                 return value.strip()
             title=text_value('title'); description=text_value('description'); category=text_value('category','other'); contact=text_value('contact'); listing_type=text_value('type','Sale')
             subcategory=text_value('subcategory') or None; condition=text_value('condition') or None
-            price=parse_price(body.get('price'))
+            price=Decimal('0.00') if listing_type in ('Free','Swap') else parse_price(body.get('price'))
             from .forms import validate_item_image
             images=request.FILES.getlist('images') or request.FILES.getlist('image')
             if len(images)>3: return JsonResponse({'success':False,'error':'Upload no more than 3 images.'}, status=400)
@@ -361,9 +361,10 @@ def api_item_detail(request, item_id):
             if 'type' in body:
                 if body['type'] not in dict(Item.TYPE_CHOICES): raise ValueError('Invalid listing type')
                 item.listing_type = body['type']
+                if item.listing_type in ('Free', 'Swap'): item.price = Decimal('0.00')
             if 'price' in body:
                 from decimal import Decimal, InvalidOperation
-                item.price = parse_price(body['price'])
+                item.price = Decimal('0.00') if item.listing_type in ('Free','Swap') else parse_price(body['price'])
             if request.FILES:
                 from .forms import validate_item_image
                 uploads=request.FILES.getlist('images')

@@ -85,6 +85,8 @@ class ItemForm(forms.ModelForm):
         self.fields['price'].min_value = 0
 
     def clean_price(self):
+        listing_type = self.data.get(self.add_prefix('listing_type'), self.instance.listing_type or 'Sale')
+        if listing_type in ('Free', 'Swap'): return Decimal('0.00')
         raw = self.data.get(self.add_prefix('price'), '')
         if not str(raw).strip(): raise ValidationError('Price is required.')
         try: value = Decimal(str(raw).strip())

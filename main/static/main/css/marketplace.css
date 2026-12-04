@@ -54,6 +54,17 @@ a {
 
 .back-btn { display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;background:var(--primary-blue);color:var(--white);border-radius:2px;box-shadow:var(--shadow-figma);margin-bottom:24px;transition:opacity .2s,transform .1s; }
 .back-btn:hover { opacity:.9;transform:translateX(-2px); }
+.btn-auth { background:var(--primary-blue);color:var(--white);font-weight:700;border-radius:2px;padding:12px 24px;box-shadow:var(--shadow-figma); }
+.btn-auth:hover { opacity:.9; }
+.btn-auth:focus-visible { outline:3px solid var(--primary-orange);outline-offset:2px; }
+.btn-auth:disabled { opacity:.55;cursor:not-allowed; }
+.lang-switcher button { border:0;background:transparent;color:var(--white);font:700 13px var(--font-family);cursor:pointer; }
+.lang-switcher button.active { text-decoration:underline;text-underline-offset:3px; }
+.confirm-overlay { position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.48);display:grid;place-items:center;padding:20px; }
+.confirm-overlay[hidden] { display:none; }
+.confirm-card { width:min(100%,440px);padding:28px;background:var(--white);border:1px solid #d9dce2;border-radius:3px;box-shadow:var(--shadow-figma);color:#333; }
+.confirm-card h2 { color:var(--primary-blue);font:26px var(--serif-family);margin-bottom:12px; }
+.confirm-actions { display:flex;justify-content:flex-end;gap:10px;margin-top:24px; }
 
 /* ------------------------------------------
    LANGUAGE SWITCHER (Top Right)
