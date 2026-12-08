@@ -1,0 +1,433 @@
+{% extends 'main/layout.html' %}
+{% load static %}
+
+{% block title %}Moderation Panel | UniSwap SDU{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'main/css/marketplace.css' %}">
+<style>
+.moderation-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 40px 20px;
+}
+
+.moderation-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 32px;
+}
+
+.moderation-title {
+    font-size: 28px;
+    font-family: Georgia, "Times New Roman", serif;
+    color: var(--primary-blue);
+}
+
+.moderation-stats {
+    display: flex;
+    gap: 24px;
+}
+
+.stat-item {
+    text-align: center;
+    padding: 12px 24px;
+    background: var(--white);
+    border-radius: 8px;
+    box-shadow: var(--shadow-figma);
+}
+
+.stat-number {
+    font-size: 24px;
+    font-weight: 600;
+    color: var(--primary-blue);
+}
+
+.stat-label {
+    font-size: 12px;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.status-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 24px;
+    border-bottom: 2px solid #e0e0e0;
+    padding-bottom: 12px;
+}
+
+.status-tab {
+    padding: 8px 20px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.2s;
+}
+
+.status-tab:hover {
+    background: #f0f0f0;
+}
+
+.status-tab.active {
+    background: var(--primary-blue);
+    color: var(--white);
+}
+
+.status-tab.pending { color: #f57c00; }
+.status-tab.approved { color: #388e3c; }
+.status-tab.rejected { color: #d32f2f; }
+
+.moderation-grid {
+    display: grid;
+    gap: 20px;
+}
+
+.moderation-card {
+    background: var(--white);
+    border-radius: 8px;
+    box-shadow: var(--shadow-figma);
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 200px 1fr auto;
+    gap: 20px;
+}
+
+.moderation-card-image {
+    width: 200px;
+    height: 150px;
+    object-fit: cover;
+}
+
+.moderation-card-no-image {
+    width: 200px;
+    height: 150px;
+    background: #f5f5f5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #999;
+    font-size: 14px;
+}
+
+.moderation-card-content {
+    padding: 16px 0;
+}
+
+.moderation-card-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--primary-blue);
+    margin-bottom: 8px;
+}
+
+.moderation-card-meta {
+    font-size: 13px;
+    color: #666;
+    margin-bottom: 8px;
+}
+
+.moderation-card-description {
+    font-size: 14px;
+    color: #333;
+    line-height: 1.5;
+    max-height: 60px;
+    overflow: hidden;
+}
+
+.moderation-card-actions {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    justify-content: center;
+    border-left: 1px solid #e0e0e0;
+}
+
+.btn-approve {
+    background: #4caf50;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 4px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+
+.btn-approve:hover {
+    opacity: 0.9;
+}
+
+.btn-reject {
+    background: #f44336;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 4px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+
+.btn-reject:hover {
+    opacity: 0.9;
+}
+
+.btn-view {
+    background: transparent;
+    color: var(--primary-blue);
+    border: 2px solid var(--primary-blue);
+    padding: 8px 16px;
+    border-radius: 4px;
+    font-weight: 600;
+    text-decoration: none;
+    text-align: center;
+    transition: all 0.2s;
+}
+
+.btn-view:hover {
+    background: var(--primary-blue);
+    color: white;
+}
+
+.rejection-form {
+    display: none;
+    margin-top: 8px;
+}
+
+.rejection-form.show {
+    display: block;
+}
+
+.rejection-form textarea {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 13px;
+    resize: vertical;
+    min-height: 60px;
+    margin-bottom: 8px;
+}
+
+.status-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.status-badge.pending {
+    background: #fff3e0;
+    color: #f57c00;
+}
+
+.status-badge.approved {
+    background: #e8f5e9;
+    color: #388e3c;
+}
+
+.status-badge.rejected {
+    background: #ffebee;
+    color: #d32f2f;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: #666;
+}
+
+.empty-state svg {
+    width: 64px;
+    height: 64px;
+    margin-bottom: 16px;
+    opacity: 0.5;
+}
+
+.back-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    background: var(--primary-blue);
+    color: var(--white);
+    border-radius: 2px;
+    box-shadow: var(--shadow-figma);
+    margin-bottom: 24px;
+    transition: opacity 0.2s, transform 0.1s;
+}
+
+.back-btn:hover {
+    opacity: 0.9;
+    transform: translateX(-2px);
+}
+
+.rejection-reason-display {
+    background: #ffebee;
+    border-left: 3px solid #d32f2f;
+    padding: 8px 12px;
+    margin-top: 8px;
+    font-size: 13px;
+    color: #c62828;
+}
+
+@media (max-width: 768px) {
+    .moderation-card {
+        grid-template-columns: 1fr;
+    }
+    
+    .moderation-card-image,
+    .moderation-card-no-image {
+        width: 100%;
+        height: 200px;
+    }
+    
+    .moderation-card-actions {
+        border-left: none;
+        border-top: 1px solid #e0e0e0;
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="moderation-container">
+    <a href="{% url 'index' %}" class="back-btn" title="Back to Marketplace">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+    </a>
+
+    <div class="moderation-header">
+        <h1 class="moderation-title">Moderation Panel</h1>
+        <div class="moderation-stats">
+            <div class="stat-item">
+                <div class="stat-number">{{ items|length }}</div>
+                <div class="stat-label">{{ status_filter|title }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="status-tabs">
+        <a href="{% url 'moderation' %}?status=pending" class="status-tab {% if status_filter == 'pending' %}active{% endif %} pending">
+            Pending
+        </a>
+        <a href="{% url 'moderation' %}?status=approved" class="status-tab {% if status_filter == 'approved' %}active{% endif %} approved">
+            Approved
+        </a>
+        <a href="{% url 'moderation' %}?status=rejected" class="status-tab {% if status_filter == 'rejected' %}active{% endif %} rejected">
+            Rejected
+        </a>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="form-error-banner" {% if message.tags == 'success' %}style="background: #e8f5e9; border-color: #4caf50; color: #2e7d32;"{% endif %}>
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    {% if items %}
+        <div class="moderation-grid">
+            {% for item in items %}
+                <div class="moderation-card">
+                    {% if item.image %}
+                        <img src="{{ item.image.url }}" alt="{{ item.title }}" class="moderation-card-image">
+                    {% elif item.images.first %}
+                        <img src="{{ item.images.first.image.url }}" alt="{{ item.title }}" class="moderation-card-image">
+                    {% else %}
+                        <div class="moderation-card-no-image">No image</div>
+                    {% endif %}
+                    
+                    <div class="moderation-card-content">
+                        <div class="moderation-card-title">
+                            {{ item.title }}
+                            <span class="status-badge {{ item.status }}">{{ item.get_status_display }}</span>
+                        </div>
+                        <div class="moderation-card-meta">
+                            <strong>Category:</strong> {{ item.get_category_display }} 
+                            {% if item.subcategory %} / {{ item.subcategory }}{% endif %} | 
+                            <strong>Price:</strong> {% if item.price %}{{ item.price }} ₸{% else %}{{ item.get_listing_type_display }}{% endif %} |
+                            <strong>Type:</strong> {{ item.get_listing_type_display }}
+                        </div>
+                        <div class="moderation-card-meta">
+                            <strong>Owner:</strong> {{ item.owner.email|default:"Unknown" }} | 
+                            <strong>Created:</strong> {{ item.created_at|date:"d M Y, H:i" }}
+                        </div>
+                        <div class="moderation-card-description">
+                            {{ item.description|truncatewords:30 }}
+                        </div>
+                        {% if item.status == 'rejected' and item.rejection_reason %}
+                            <div class="rejection-reason-display">
+                                <strong>Rejection reason:</strong> {{ item.rejection_reason }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="moderation-card-actions">
+                        <a href="{% url 'item_detail' item.id %}" class="btn-view">View Details</a>
+                        
+                        {% if item.status == 'pending' %}
+                            <form method="post" action="{% url 'moderate_item' item.id %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="approve">
+                                <button type="submit" class="btn-approve">Approve</button>
+                            </form>
+                            <button type="button" class="btn-reject" onclick="toggleRejectForm({{ item.id }})">Reject</button>
+                            <div id="reject-form-{{ item.id }}" class="rejection-form">
+                                <form method="post" action="{% url 'moderate_item' item.id %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="reject">
+                                    <textarea name="rejection_reason" placeholder="Enter rejection reason..." required></textarea>
+                                    <button type="submit" class="btn-reject">Confirm Rejection</button>
+                                </form>
+                            </div>
+                        {% elif item.status == 'rejected' %}
+                            <form method="post" action="{% url 'moderate_item' item.id %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="approve">
+                                <button type="submit" class="btn-approve">Approve Anyway</button>
+                            </form>
+                        {% elif item.status == 'approved' %}
+                            <form method="post" action="{% url 'moderate_item' item.id %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="reject">
+                                <textarea name="rejection_reason" placeholder="Reason for revoking approval..." required style="width:100%;padding:8px;border:1px solid #ddd;border-radius:4px;font-size:13px;min-height:60px;margin-bottom:8px;"></textarea>
+                                <button type="submit" class="btn-reject">Revoke Approval</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 12l2 2 4-4"></path>
+                <circle cx="12" cy="12" r="10"></circle>
+            </svg>
+            <h3>No {{ status_filter }} listings</h3>
+            <p>{% if status_filter == 'pending' %}All listings have been reviewed.{% else %}No listings in this category.{% endif %}</p>
+        </div>
+    {% endif %}
+</div>
+
+<script>
+function toggleRejectForm(itemId) {
+    const form = document.getElementById('reject-form-' + itemId);
+    form.classList.toggle('show');
+}
+</script>
+{% endblock %}

@@ -1,6 +1,5 @@
 from django.conf import settings
 from django.db import models
-from django.contrib.auth import get_user_model
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
 
@@ -44,6 +43,11 @@ class Item(models.Model):
     }
     CONDITION_CHOICES = [('new', 'New'), ('used', 'Used')]
     TYPE_CHOICES = [('Sale', 'Sale'), ('Swap', 'Swap'), ('Looking', 'Looking'), ('Free', 'Free')]
+    STATUS_CHOICES = [
+        ('pending', 'Pending Review'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    ]
 
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True, default='')
@@ -56,6 +60,8 @@ class Item(models.Model):
     image = models.ImageField(upload_to='items/%Y/%m/', null=True, blank=True)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='items')
     wishlisted_by = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='wishlisted_items')
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending', db_index=True)
+    rejection_reason = models.TextField(blank=True, default='', help_text="Reason for rejection if status is 'rejected'")
     is_available = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -87,6 +93,9 @@ class Item(models.Model):
             'type_display': self.get_listing_type_display(),
             'price': str(self.price) if self.price is not None else None,
             'image_url': image_url,
+            'status': self.status,
+            'status_display': self.get_status_display(),
+            'rejection_reason': self.rejection_reason,
             'is_available': self.is_available,
             'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S'),
             'updated_at': self.updated_at.strftime('%Y-%m-%d %H:%M:%S') if hasattr(self, 'updated_at') else None,

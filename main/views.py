@@ -17,6 +17,15 @@ from django.core.files.images import get_image_dimensions
 from django.core.validators import validate_image_file_extension
 from .models import Item, ItemImage
 
+def is_moderator(user):
+    """Check if user has moderator or admin role."""
+    if not user.is_authenticated:
+        return False
+    try:
+        return user.profile.role in ('moderator', 'admin')
+    except Exception:
+        return False
+
 def can_manage_item(user, item):
     if not user.is_authenticated: return False
     try: role = user.profile.role
@@ -54,13 +63,21 @@ def catalog(request):
     return render(request, 'main/catalog.html', {'categories': Item.CATEGORY_CHOICES, 'subcategories': Item.SUBCATEGORY_CHOICES})
 
 def item_detail(request, item_id):
-    item = get_object_or_404(Item, pk=item_id, is_available=True)
+    # Moderators can see non-approved items, regular users only see approved
+    if is_moderator(request.user):
+        item = get_object_or_404(Item, pk=item_id, is_available=True)
+    else:
+        item = get_object_or_404(Item, pk=item_id, is_available=True, status='approved')
     return render(request, 'main/item_detail.html', {'item': item, 'gallery': item.gallery_images(), 'can_view_contact': request.user.is_authenticated, 'can_manage': can_manage_item(request.user, item)})
 
 @login_required
 def edit_item(request, item_id):
     item = get_object_or_404(Item, pk=item_id)
     if not can_manage_item(request.user, item): return JsonResponse({'success':False,'error':'Permission denied.'}, status=403)
+    # Only moderators can edit rejected items, owners can only edit pending/approved items
+    if item.status == 'rejected' and not is_moderator(request.user):
+        messages.error(request, 'Rejected listings cannot be edited. Please create a new listing.')
+        return redirect('account')
     from .forms import ItemForm
     form = ItemForm(request.POST or None, request.FILES or None, instance=item)
     if request.method == 'POST' and form.is_valid():
@@ -102,7 +119,7 @@ def delete_item(request, item_id):
 def wishlist(request):
     if not request.user.is_authenticated:
         return redirect(f"{reverse('account')}?{urlencode({'next': request.get_full_path()})}")
-    items = request.user.wishlisted_items.filter(is_available=True).only(
+    items = request.user.wishlisted_items.filter(is_available=True, status='approved').only(
         'id', 'title', 'description', 'category', 'subcategory', 'condition',
         'listing_type', 'price', 'image', 'created_at'
     )
@@ -122,7 +139,14 @@ def wishlist_toggle(request, item_id):
 
 def account(request):
     from .forms import EmailAuthenticationForm
-    listings = Item.objects.filter(owner=request.user, is_available=True) if request.user.is_authenticated else Item.objects.none()
+    # Show all user's listings regardless of status
+    if request.user.is_authenticated:
+        listings = Item.objects.filter(owner=request.user, is_available=True).only(
+            'id', 'title', 'description', 'category', 'subcategory', 'condition',
+            'listing_type', 'price', 'image', 'status', 'created_at'
+        )
+    else:
+        listings = Item.objects.none()
     return render(request, 'main/account.html', {'profile': getattr(request.user, 'profile', None) if request.user.is_authenticated else None, 'listings': listings, 'form': EmailAuthenticationForm(request), 'next': request.GET.get('next', '')})
 
 
@@ -133,9 +157,12 @@ def create_post(request):
     if request.method == 'POST' and form.is_valid():
         item = form.save(commit=False)
         item.owner = request.user
+        # New posts require moderation approval
+        item.status = 'pending'
         item.save()
         for pos, uploaded in enumerate(form.cleaned_data.get('images', [])):
             ItemImage.objects.create(item=item, image=uploaded, position=pos, is_primary=(pos == 0))
+        messages.success(request, 'Your listing has been submitted for review. It will appear after moderator approval.')
         return redirect('account')
     return render(request, 'main/create_post.html', {'form': form})
 
@@ -208,9 +235,14 @@ def api_items(request):
         minimum, maximum = request.GET.get('min_price', '').strip(), request.GET.get('max_price', '').strip()
         ordering = request.GET.get('ordering', '-created_at')
 
-        items = Item.objects.filter(is_available=True).only(
+        # Only show approved items to regular users, moderators see all
+        items = Item.objects.filter(is_available=True)
+        if not is_moderator(request.user):
+            items = items.filter(status='approved')
+        
+        items = items.only(
             'id', 'title', 'description', 'category', 'subcategory', 'condition',
-            'listing_type', 'price', 'image', 'is_available', 'created_at', 'updated_at', 'contact'
+            'listing_type', 'price', 'image', 'is_available', 'created_at', 'updated_at', 'contact', 'status'
         )
 
         if query:
@@ -301,14 +333,18 @@ def api_items(request):
                 listing_type=listing_type,
                 price=price,
                 image=image,
+                status='pending',  # New items require moderation
                 is_available=True
             )
             for pos, uploaded in enumerate(images): ItemImage.objects.create(item=item, image=uploaded, position=pos, is_primary=(pos == 0))
 
             return JsonResponse({'success': True, 'item': item.to_dict()}, status=201)
 
-        except (json.JSONDecodeError, ValueError, ValidationError):
-            return JsonResponse({'success': False, 'error': 'Invalid JSON body.'}, status=400)
+        except (json.JSONDecodeError, ValueError, ValidationError) as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"API item creation error: {e}", exc_info=True)
+            return JsonResponse({'success': False, 'error': str(e) or 'Invalid JSON body.'}, status=400)
         except Exception as e:
             import logging
             logger = logging.getLogger(__name__)
@@ -405,3 +441,56 @@ def logout_view(request):
     list(storage)
     logout(request)
     return redirect('account')
+
+
+@login_required
+def moderation_panel(request):
+    """Moderation panel for moderators and admins to review pending listings."""
+    if not is_moderator(request.user):
+        messages.error(request, 'Access denied. Moderator privileges required.')
+        return redirect('index')
+    
+    # Filter by status if provided
+    status_filter = request.GET.get('status', 'pending')
+    if status_filter not in dict(Item.STATUS_CHOICES):
+        status_filter = 'pending'
+    
+    items = Item.objects.filter(is_available=True, status=status_filter).select_related('owner').order_by('-created_at')
+    
+    return render(request, 'main/moderation.html', {
+        'items': items,
+        'status_filter': status_filter,
+        'status_choices': Item.STATUS_CHOICES,
+    })
+
+
+@login_required
+@require_POST
+def moderate_item(request, item_id):
+    """Approve or reject a listing."""
+    if not is_moderator(request.user):
+        return JsonResponse({'success': False, 'error': 'Permission denied.'}, status=403)
+    
+    item = get_object_or_404(Item, pk=item_id)
+    
+    action = request.POST.get('action', '')
+    rejection_reason = request.POST.get('rejection_reason', '').strip()
+    
+    if action == 'approve':
+        item.status = 'approved'
+        item.rejection_reason = ''
+        item.save(update_fields=['status', 'rejection_reason', 'updated_at'])
+        messages.success(request, f'Listing "{item.title}" has been approved.')
+    elif action == 'reject':
+        if not rejection_reason:
+            return JsonResponse({'success': False, 'error': 'Rejection reason is required.'}, status=400)
+        item.status = 'rejected'
+        item.rejection_reason = rejection_reason
+        item.save(update_fields=['status', 'rejection_reason', 'updated_at'])
+        messages.success(request, f'Listing "{item.title}" has been rejected.')
+    else:
+        return JsonResponse({'success': False, 'error': 'Invalid action.'}, status=400)
+    
+    # Redirect back to moderation panel
+    next_url = request.POST.get('next', reverse('moderation'))
+    return redirect(next_url)

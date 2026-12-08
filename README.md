@@ -18,6 +18,7 @@
 - Пароли хешируются Django. Rate limit ограничивает попытки по email/IP; используется локальный cache по умолчанию, Redis можно включить через `REDIS_CACHE_URL`.
 - Email для обычных пользователей должен иметь домен `sdu.edu.kz` или `stu.sdu.edu.kz` при создании через управляемую форму. База гарантирует непустой email и уникальность без учёта регистра.
 - Роли лежат в `main_userprofile`. Назначение выполняет сервер/администратор. `regularUser` управляет своими объявлениями; moderator/admin могут также удалять чужие. `admin` в UniSwap не означает `is_staff`/доступ к Django Admin.
+- **Модерация объявлений**: новые объявления имеют статус `pending` и требуют одобрения модератора перед публикацией. Модераторы и администраторы имеют доступ к панели модерации (`/moderation/`), где могут одобрить или отклонить объявления с указанием причины отказа. Статусы: `pending` (на проверке), `approved` (опубликовано), `rejected` (отклонено).
 - Объявления публично читаются. API поддерживает создание (сессия требуется), обновление владельцем и soft-delete владельцем или moderator/admin. Интерфейс главной страницы получает реальные карточки из API; полноценные формы создания/редактирования и отдельная HTML-страница деталей пока не реализованы.
 - Wishlist пока служебная страница без сохранения избранного; уведомления и полная модераторская панель не реализованы. Каталог поддерживает фильтры и постраничный вывод.
 
@@ -29,7 +30,7 @@ PostgreSQL подключается из `.env` через `DATABASE_URL`; се�
 |---|---|
 | `auth_user` | Стандартная Django User: username, email, password hash, активность и Django permissions flags. Email ограничен уникальным индексом на `LOWER(email)` и проверкой непустого значения. |
 | `main_userprofile` | Связь OneToOne с `auth_user`, роль `regularUser` / `moderator` / `admin`, даты создания и изменения профиля. |
-| `main_item` | Объявление: title, description, category, contact, listing_type, price, image, owner, is_available, created_at, updated_at. `owner_id` — nullable FK к `auth_user`, старые объявления без владельца допустимы. |
+| `main_item` | Объявление: title, description, category, contact, listing_type, price, image, owner, status (pending/approved/rejected), rejection_reason, is_available, created_at, updated_at. `owner_id` — nullable FK к `auth_user`, старые объявления без владельца допустимы. |
 | `django_session` | Серверные сессии Django. |
 | `auth_group`, `auth_permission`, `auth_user_groups`, `auth_user_user_permissions` | Стандартные группы и разрешения Django. |
 | `django_content_type`, `django_admin_log`, `django_migrations` | Служебные таблицы Django. |
@@ -38,7 +39,7 @@ PostgreSQL подключается из `.env` через `DATABASE_URL`; се�
 
 Фотография одна на объявление, поле `image` — ImageField до 5 MiB, формат проверяется сервером. Файлы сохраняются в `MEDIA_ROOT` (по умолчанию каталог `media/`) и выдаются по `MEDIA_URL=/media/`. Для production раздачу медиа следует настроить на веб-сервере или объектном хранилище.
 
-Миграции `main`: `0001_initial`, `0002_item_updated_at_alter_item_category`, `0003_item_owner_userprofile`, `0004_user_email_constraints`, `0005_item_image_item_listing_type_item_price`.
+Миграции `main`: `0001_initial`, `0002_item_updated_at_alter_item_category`, `0003_item_owner_userprofile`, `0004_user_email_constraints`, `0005_item_image_item_listing_type_item_price`, `0006_item_subcategory_condition`, `0007_item_wishlisted_by_indexes`, `0008_alter_item_category`, `0009_item_images_required_price`, `0010_add_moderation_status`.
 
 ## API
 
@@ -56,7 +57,7 @@ PostgreSQL подключается из `.env` через `DATABASE_URL`; се�
 
 ## Страницы и URL
 
-`/`, `/search/`, `/catalog/`, `/items/<id>/`, `/account/`, `/wishlist/`, `/legal/`, `/help/`, `/mail/`; вход `/auth/login/`, выход `/auth/logout/`; регистрация `/register/`; Django Admin `/admin/`.
+`/`, `/search/`, `/catalog/`, `/items/<id>/`, `/account/`, `/wishlist/`, `/legal/`, `/help/`, `/mail/`; вход `/auth/login/`, выход `/auth/logout/`; регистрация `/register/`; панель модерации `/moderation/`; Django Admin `/admin/`.
 
 ## Запуск
 

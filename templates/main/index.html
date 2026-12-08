@@ -28,6 +28,9 @@
             <a href="{% url 'search' %}">SEARCH</a>
             <a href="{% url 'wishlist' %}">WISHLIST</a>
             <a href="{% url 'account' %}">ACCOUNT</a>
+            {% if user.is_authenticated and user.profile.role in 'moderator,admin' %}
+            <a href="{% url 'moderation' %}" style="background: var(--primary-orange); color: white;">MODERATION</a>
+            {% endif %}
         </div>
     </header>
 

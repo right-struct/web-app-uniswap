@@ -249,6 +249,21 @@
     opacity: 0.9;
     transform: translateX(-2px);
 }
+
+.profile-listing-status.status-pending {
+    background: #fff3e0;
+    color: #f57c00;
+}
+
+.profile-listing-status.status-approved {
+    background: #e8f5e9;
+    color: #388e3c;
+}
+
+.profile-listing-status.status-rejected {
+    background: #ffebee;
+    color: #d32f2f;
+}
 </style>
 {% endblock %}
 
@@ -287,9 +302,15 @@
             {% if listings %}<div class="listings-carousel" id="listingsCarousel">
               {% for item in listings %}<a class="profile-listing-card" href="{% url 'item_detail' item.id %}" aria-label="View {{ item.title }}">
                 {% if item.image %}<img src="{{ item.image.url }}" alt="{{ item.title }}">{% else %}<div class="profile-listing-no-image">No image</div>{% endif %}
-                <span class="profile-listing-title">{{ item.title }}</span><span class="profile-listing-price">{% if item.price %}{{ item.price }} ₸{% else %}{{ item.get_listing_type_display }}{% endif %}</span><span class="profile-listing-status">{{ item.get_listing_type_display }}</span>
+                <span class="profile-listing-title">{{ item.title }}</span><span class="profile-listing-price">{% if item.price %}{{ item.price }} ₸{% else %}{{ item.get_listing_type_display }}{% endif %}</span>
+                <span class="profile-listing-status status-{{ item.status }}">{{ item.get_status_display }}</span>
               </a>{% endfor %}
             </div>{% else %}<p class="listings-empty">You have no active listings yet.</p>{% endif %}
+            {% if profile and profile.role in 'moderator,admin' %}
+            <div style="margin-top: 20px;">
+                <a href="{% url 'moderation' %}" class="btn-auth" style="background: var(--primary-orange); text-decoration: none; display: inline-block; text-align: center;">Go to Moderation Panel</a>
+            </div>
+            {% endif %}
         </section>
         {% if listings %}<script>
         document.addEventListener('DOMContentLoaded',()=>{const rail=document.getElementById('listingsCarousel'),prev=document.getElementById('listingsPrev'),next=document.getElementById('listingsNext');if(!rail)return;const update=()=>{const max=rail.scrollWidth-rail.clientWidth;prev?.classList.toggle('is-hidden',rail.scrollLeft<=2);next?.classList.toggle('is-hidden',rail.scrollLeft>=max-2);};prev?.addEventListener('click',()=>rail.scrollBy({left:-rail.clientWidth*.8,behavior:'smooth'}));next?.addEventListener('click',()=>rail.scrollBy({left:rail.clientWidth*.8,behavior:'smooth'}));rail.addEventListener('scroll',update,{passive:true});new ResizeObserver(update).observe(rail);update();});

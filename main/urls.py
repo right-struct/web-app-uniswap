@@ -14,10 +14,12 @@ urlpatterns = [
     path('items/<int:item_id>/', views.item_detail, name='item_detail'),
     path('items/<int:item_id>/edit/', views.edit_item, name='edit_item'),
     path('items/<int:item_id>/delete/', views.delete_item, name='delete_item'),
+    path('items/<int:item_id>/moderate/', views.moderate_item, name='moderate_item'),
     path('posts/create/', views.create_post, name='create_post'),
     path('wishlist/', views.wishlist, name='wishlist'),
     path('wishlist/<int:item_id>/toggle/', views.wishlist_toggle, name='wishlist_toggle'),
     path('account/', views.account, name='account'),
+    path('moderation/', views.moderation_panel, name='moderation'),
     path('auth/login/', auth_views.LoginView.as_view(authentication_form=EmailAuthenticationForm, template_name='main/account.html'), name='login'),
     path('auth/logout/', views.logout_view, name='logout'),
 
