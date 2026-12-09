@@ -128,7 +128,7 @@ def wishlist(request):
 @login_required
 @require_POST
 def wishlist_toggle(request, item_id):
-    item = get_object_or_404(Item, pk=item_id, is_available=True)
+    item = get_object_or_404(Item, pk=item_id, is_available=True, status='approved')
     if item.wishlisted_by.filter(pk=request.user.pk).exists():
         item.wishlisted_by.remove(request.user)
         messages.success(request, 'Listing removed from wishlist.')
@@ -364,12 +364,17 @@ def api_item_detail(request, item_id):
     - GET    /api/items/<id>/ : Retrieve single item details
     - DELETE /api/items/<id>/ : Mark item as unavailable
     """
-    item = get_object_or_404(Item, pk=item_id)
-
     if request.method == 'GET':
+        # Direct API lookups must follow the same visibility rules as the
+        # public item page. Moderators can still inspect all listings.
+        if is_moderator(request.user):
+            item = get_object_or_404(Item, pk=item_id)
+        else:
+            item = get_object_or_404(Item, pk=item_id, is_available=True, status='approved')
         return JsonResponse({'success': True, 'item': item.to_public_dict(request.user.is_authenticated)}, status=200)
 
     elif request.method in ('PUT', 'PATCH'):
+        item = get_object_or_404(Item, pk=item_id)
         if not request.user.is_authenticated:
             return JsonResponse({'success': False, 'error': 'Authentication required.'}, status=401)
         if not can_manage_item(request.user, item):
@@ -413,6 +418,7 @@ def api_item_detail(request, item_id):
             return JsonResponse({'success': False, 'error': str(exc) or 'Invalid item data.'}, status=400)
 
     elif request.method == 'DELETE':
+        item = get_object_or_404(Item, pk=item_id)
         if not request.user.is_authenticated:
             return JsonResponse({'success': False, 'error': 'Authentication required.'}, status=401)
         role = getattr(getattr(request.user, 'profile', None), 'role', None)

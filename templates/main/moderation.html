@@ -1,433 +1,107 @@
 {% extends 'main/layout.html' %}
 {% load static %}
 
-{% block title %}Moderation Panel | UniSwap SDU{% endblock %}
+{% block title %}Moderation | UniSwap SDU{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'main/css/marketplace.css' %}">
 <style>
-.moderation-container {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 40px 20px;
-}
-
-.moderation-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 32px;
-}
-
-.moderation-title {
-    font-size: 28px;
-    font-family: Georgia, "Times New Roman", serif;
-    color: var(--primary-blue);
-}
-
-.moderation-stats {
-    display: flex;
-    gap: 24px;
-}
-
-.stat-item {
-    text-align: center;
-    padding: 12px 24px;
-    background: var(--white);
-    border-radius: 8px;
-    box-shadow: var(--shadow-figma);
-}
-
-.stat-number {
-    font-size: 24px;
-    font-weight: 600;
-    color: var(--primary-blue);
-}
-
-.stat-label {
-    font-size: 12px;
-    color: #666;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-}
-
-.status-tabs {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 24px;
-    border-bottom: 2px solid #e0e0e0;
-    padding-bottom: 12px;
-}
-
-.status-tab {
-    padding: 8px 20px;
-    border-radius: 20px;
-    font-size: 14px;
-    font-weight: 600;
-    text-decoration: none;
-    transition: all 0.2s;
-}
-
-.status-tab:hover {
-    background: #f0f0f0;
-}
-
-.status-tab.active {
-    background: var(--primary-blue);
-    color: var(--white);
-}
-
-.status-tab.pending { color: #f57c00; }
-.status-tab.approved { color: #388e3c; }
-.status-tab.rejected { color: #d32f2f; }
-
-.moderation-grid {
-    display: grid;
-    gap: 20px;
-}
-
-.moderation-card {
-    background: var(--white);
-    border-radius: 8px;
-    box-shadow: var(--shadow-figma);
-    overflow: hidden;
-    display: grid;
-    grid-template-columns: 200px 1fr auto;
-    gap: 20px;
-}
-
-.moderation-card-image {
-    width: 200px;
-    height: 150px;
-    object-fit: cover;
-}
-
-.moderation-card-no-image {
-    width: 200px;
-    height: 150px;
-    background: #f5f5f5;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #999;
-    font-size: 14px;
-}
-
-.moderation-card-content {
-    padding: 16px 0;
-}
-
-.moderation-card-title {
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--primary-blue);
-    margin-bottom: 8px;
-}
-
-.moderation-card-meta {
-    font-size: 13px;
-    color: #666;
-    margin-bottom: 8px;
-}
-
-.moderation-card-description {
-    font-size: 14px;
-    color: #333;
-    line-height: 1.5;
-    max-height: 60px;
-    overflow: hidden;
-}
-
-.moderation-card-actions {
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    justify-content: center;
-    border-left: 1px solid #e0e0e0;
-}
-
-.btn-approve {
-    background: #4caf50;
-    color: white;
-    border: none;
-    padding: 10px 20px;
-    border-radius: 4px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: opacity 0.2s;
-}
-
-.btn-approve:hover {
-    opacity: 0.9;
-}
-
-.btn-reject {
-    background: #f44336;
-    color: white;
-    border: none;
-    padding: 10px 20px;
-    border-radius: 4px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: opacity 0.2s;
-}
-
-.btn-reject:hover {
-    opacity: 0.9;
-}
-
-.btn-view {
-    background: transparent;
-    color: var(--primary-blue);
-    border: 2px solid var(--primary-blue);
-    padding: 8px 16px;
-    border-radius: 4px;
-    font-weight: 600;
-    text-decoration: none;
-    text-align: center;
-    transition: all 0.2s;
-}
-
-.btn-view:hover {
-    background: var(--primary-blue);
-    color: white;
-}
-
-.rejection-form {
-    display: none;
-    margin-top: 8px;
-}
-
-.rejection-form.show {
-    display: block;
-}
-
-.rejection-form textarea {
-    width: 100%;
-    padding: 8px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    font-size: 13px;
-    resize: vertical;
-    min-height: 60px;
-    margin-bottom: 8px;
-}
-
-.status-badge {
-    display: inline-block;
-    padding: 4px 12px;
-    border-radius: 12px;
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-}
-
-.status-badge.pending {
-    background: #fff3e0;
-    color: #f57c00;
-}
-
-.status-badge.approved {
-    background: #e8f5e9;
-    color: #388e3c;
-}
-
-.status-badge.rejected {
-    background: #ffebee;
-    color: #d32f2f;
-}
-
-.empty-state {
-    text-align: center;
-    padding: 60px 20px;
-    color: #666;
-}
-
-.empty-state svg {
-    width: 64px;
-    height: 64px;
-    margin-bottom: 16px;
-    opacity: 0.5;
-}
-
-.back-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    background: var(--primary-blue);
-    color: var(--white);
-    border-radius: 2px;
-    box-shadow: var(--shadow-figma);
-    margin-bottom: 24px;
-    transition: opacity 0.2s, transform 0.1s;
-}
-
-.back-btn:hover {
-    opacity: 0.9;
-    transform: translateX(-2px);
-}
-
-.rejection-reason-display {
-    background: #ffebee;
-    border-left: 3px solid #d32f2f;
-    padding: 8px 12px;
-    margin-top: 8px;
-    font-size: 13px;
-    color: #c62828;
-}
-
-@media (max-width: 768px) {
-    .moderation-card {
-        grid-template-columns: 1fr;
-    }
-    
-    .moderation-card-image,
-    .moderation-card-no-image {
-        width: 100%;
-        height: 200px;
-    }
-    
-    .moderation-card-actions {
-        border-left: none;
-        border-top: 1px solid #e0e0e0;
-        flex-direction: row;
-        flex-wrap: wrap;
-    }
+.moderation-container { max-width:1220px; margin:0 auto; padding:0 20px 50px; }
+.moderation-heading { display:flex; justify-content:space-between; align-items:flex-end; gap:20px; margin:0 0 24px; }
+.moderation-title { color:var(--primary-blue); font:36px var(--serif-family); }
+.moderation-subtitle { color:#666; margin-top:6px; font-size:14px; }
+.stat-item { min-width:132px; padding:14px 22px; text-align:center; background:var(--primary-orange); color:var(--primary-blue); box-shadow:var(--shadow-figma); }
+.stat-number { font:30px var(--serif-family); }
+.stat-label { margin-top:2px; font-size:11px; font-weight:700; letter-spacing:1px; text-transform:uppercase; }
+.status-tabs { display:flex; gap:8px; padding:0 0 14px; margin-bottom:22px; border-bottom:2px solid #d9dce2; }
+.status-tab { padding:10px 20px; color:var(--primary-blue); background:#fff; box-shadow:0 2px 5px rgba(0,0,0,.12); font-size:12px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; }
+.status-tab:hover { background:#f8e2d0; }
+.status-tab.active { background:var(--primary-blue); color:#fff; }
+.moderation-grid { display:grid; gap:18px; }
+.moderation-card { display:grid; grid-template-columns:210px minmax(0,1fr) 190px; gap:22px; background:#fff; border:1px solid #e0e2e6; box-shadow:var(--shadow-figma); overflow:hidden; }
+.moderation-card-image,.moderation-card-no-image { width:210px; height:100%; min-height:190px; object-fit:cover; }
+.moderation-card-no-image { display:grid; place-items:center; background:#e9ebef; color:#777; font-size:13px; }
+.moderation-card-content { padding:20px 0; min-width:0; }
+.moderation-card-title { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:10px; color:var(--primary-blue); font-size:20px; font-weight:700; }
+.moderation-card-meta { margin:6px 0; color:#62636a; font-size:12px; line-height:1.6; }
+.moderation-card-meta strong { color:var(--primary-blue); }
+.moderation-card-description { margin-top:12px; color:#333; font-size:14px; line-height:1.55; }
+.moderation-card-actions { display:flex; flex-direction:column; justify-content:center; gap:9px; padding:18px; background:#f8f8fa; border-left:1px solid #e0e2e6; }
+.moderation-card-actions form { margin:0; }
+.moderation-card-actions button,.btn-view { width:100%; display:block; padding:11px 12px; text-align:center; font:700 12px var(--font-family); text-transform:uppercase; letter-spacing:.4px; cursor:pointer; }
+.btn-approve { background:var(--primary-blue); color:white; }
+.btn-approve:hover { background:#30306b; }
+.btn-reject { background:var(--primary-orange); color:var(--primary-blue); }
+.btn-reject:hover { opacity:.85; }
+.btn-view { border:1px solid var(--primary-blue); color:var(--primary-blue); background:white; }
+.btn-view:hover { background:var(--primary-blue); color:white; }
+.rejection-form { display:none; }
+.rejection-form.show { display:block; }
+.rejection-form textarea,.moderation-card-actions textarea { width:100%; min-height:76px; margin:0 0 8px; padding:10px; resize:vertical; border:1px solid #cfd2d9; font:13px var(--font-family); }
+.status-badge { padding:5px 9px; font-size:10px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; background:#eee; }
+.status-badge.pending { background:#fbe4d2; color:#98501a; }
+.status-badge.approved { background:#e1eee5; color:#28623b; }
+.status-badge.rejected { background:#f8e1e1; color:#963636; }
+.rejection-reason-display { margin-top:12px; padding:10px 12px; border-left:3px solid var(--primary-orange); background:#fff3e9; color:#623b20; font-size:13px; }
+.empty-state { padding:56px 20px; text-align:center; color:#666; background:#fff; box-shadow:var(--shadow-figma); }
+.empty-state svg { width:52px; height:52px; margin-bottom:14px; color:var(--primary-orange); }
+.empty-state h3 { margin-bottom:8px; color:var(--primary-blue); font:26px var(--serif-family); }
+.form-error-banner { margin-bottom:18px; padding:12px 16px; background:#f8e1e1; border-left:4px solid #963636; color:#963636; }
+.form-error-banner[style*="e8f5e9"] { background:#e1eee5!important; border-color:#28623b!important; color:#28623b!important; }
+@media(max-width:850px) { .moderation-card { grid-template-columns:170px minmax(0,1fr); gap:16px; } .moderation-card-image,.moderation-card-no-image { width:170px; } .moderation-card-actions { grid-column:1/-1; flex-direction:row; flex-wrap:wrap; border-left:0; border-top:1px solid #e0e2e6; } .moderation-card-actions>* { flex:1 1 140px; } .moderation-card-content { padding:16px 10px 8px 0; } }
+@media(max-width:600px) { .top-header { align-items:flex-start; flex-direction:column; gap:10px; } .nav-pill-group { max-width:100%; flex-wrap:wrap; } .moderation-heading { align-items:flex-start; flex-direction:column; } .moderation-title { font-size:30px; } .status-tabs { overflow-x:auto; } .status-tab { white-space:nowrap; padding:9px 13px; } .moderation-card { grid-template-columns:1fr; gap:0; } .moderation-card-image,.moderation-card-no-image { width:100%; height:210px; } .moderation-card-content { padding:16px; } .moderation-card-actions { grid-column:auto; }
 }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="moderation-container">
-    <a href="{% url 'index' %}" class="back-btn" title="Back to Marketplace">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="19" y1="12" x2="5" y2="12"></line>
-            <polyline points="12 19 5 12 12 5"></polyline>
-        </svg>
-    </a>
+    <div class="top-lang-wrapper"><div class="lang-switcher"><button type="button" data-language="kk">KZ</button><button type="button" data-language="en">EN</button><button type="button" data-language="ru">RU</button></div></div>
+    <header class="top-header">
+        <div class="nav-pill-group"><a href="{% url 'legal' %}">LEGAL</a><a href="{% url 'help' %}">HELP</a><a href="https://mail.google.com/" target="_blank">MAIL</a></div>
+        <div class="nav-pill-group"><a href="{% url 'search' %}">SEARCH</a><a href="{% url 'wishlist' %}">WISHLIST</a><a href="{% url 'account' %}">ACCOUNT</a><a href="{% url 'index' %}">MARKETPLACE</a></div>
+    </header>
+    <section class="hero-logo"><a href="{% url 'index' %}"><img src="{% static 'main/img/logo.png' %}" alt="UniSwap SDU" class="logo-image"></a><div class="logo-tagline">GET&amp;GIVE</div></section>
 
-    <div class="moderation-header">
-        <h1 class="moderation-title">Moderation Panel</h1>
-        <div class="moderation-stats">
-            <div class="stat-item">
-                <div class="stat-number">{{ items|length }}</div>
-                <div class="stat-label">{{ status_filter|title }}</div>
-            </div>
-        </div>
+    <div class="moderation-heading">
+        <div><h1 class="moderation-title">Moderation Panel</h1><p class="moderation-subtitle">Review and manage marketplace listings</p></div>
+        <div class="stat-item"><div class="stat-number">{{ items|length }}</div><div class="stat-label">{{ status_filter|title }} listings</div></div>
     </div>
-
     <div class="status-tabs">
-        <a href="{% url 'moderation' %}?status=pending" class="status-tab {% if status_filter == 'pending' %}active{% endif %} pending">
-            Pending
-        </a>
-        <a href="{% url 'moderation' %}?status=approved" class="status-tab {% if status_filter == 'approved' %}active{% endif %} approved">
-            Approved
-        </a>
-        <a href="{% url 'moderation' %}?status=rejected" class="status-tab {% if status_filter == 'rejected' %}active{% endif %} rejected">
-            Rejected
-        </a>
+        <a href="{% url 'moderation' %}?status=pending" class="status-tab {% if status_filter == 'pending' %}active{% endif %}">Pending</a>
+        <a href="{% url 'moderation' %}?status=approved" class="status-tab {% if status_filter == 'approved' %}active{% endif %}">Approved</a>
+        <a href="{% url 'moderation' %}?status=rejected" class="status-tab {% if status_filter == 'rejected' %}active{% endif %}">Rejected</a>
     </div>
 
-    {% if messages %}
-        {% for message in messages %}
-            <div class="form-error-banner" {% if message.tags == 'success' %}style="background: #e8f5e9; border-color: #4caf50; color: #2e7d32;"{% endif %}>
-                {{ message }}
-            </div>
-        {% endfor %}
-    {% endif %}
+    {% if messages %}{% for message in messages %}<div class="form-error-banner" {% if message.tags == 'success' %}style="background:#e8f5e9;border-color:#4caf50;color:#2e7d32;"{% endif %}>{{ message }}</div>{% endfor %}{% endif %}
 
     {% if items %}
-        <div class="moderation-grid">
-            {% for item in items %}
-                <div class="moderation-card">
-                    {% if item.image %}
-                        <img src="{{ item.image.url }}" alt="{{ item.title }}" class="moderation-card-image">
-                    {% elif item.images.first %}
-                        <img src="{{ item.images.first.image.url }}" alt="{{ item.title }}" class="moderation-card-image">
-                    {% else %}
-                        <div class="moderation-card-no-image">No image</div>
-                    {% endif %}
-                    
-                    <div class="moderation-card-content">
-                        <div class="moderation-card-title">
-                            {{ item.title }}
-                            <span class="status-badge {{ item.status }}">{{ item.get_status_display }}</span>
-                        </div>
-                        <div class="moderation-card-meta">
-                            <strong>Category:</strong> {{ item.get_category_display }} 
-                            {% if item.subcategory %} / {{ item.subcategory }}{% endif %} | 
-                            <strong>Price:</strong> {% if item.price %}{{ item.price }} ₸{% else %}{{ item.get_listing_type_display }}{% endif %} |
-                            <strong>Type:</strong> {{ item.get_listing_type_display }}
-                        </div>
-                        <div class="moderation-card-meta">
-                            <strong>Owner:</strong> {{ item.owner.email|default:"Unknown" }} | 
-                            <strong>Created:</strong> {{ item.created_at|date:"d M Y, H:i" }}
-                        </div>
-                        <div class="moderation-card-description">
-                            {{ item.description|truncatewords:30 }}
-                        </div>
-                        {% if item.status == 'rejected' and item.rejection_reason %}
-                            <div class="rejection-reason-display">
-                                <strong>Rejection reason:</strong> {{ item.rejection_reason }}
-                            </div>
-                        {% endif %}
-                    </div>
-                    
-                    <div class="moderation-card-actions">
-                        <a href="{% url 'item_detail' item.id %}" class="btn-view">View Details</a>
-                        
-                        {% if item.status == 'pending' %}
-                            <form method="post" action="{% url 'moderate_item' item.id %}">
-                                {% csrf_token %}
-                                <input type="hidden" name="action" value="approve">
-                                <button type="submit" class="btn-approve">Approve</button>
-                            </form>
-                            <button type="button" class="btn-reject" onclick="toggleRejectForm({{ item.id }})">Reject</button>
-                            <div id="reject-form-{{ item.id }}" class="rejection-form">
-                                <form method="post" action="{% url 'moderate_item' item.id %}">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="action" value="reject">
-                                    <textarea name="rejection_reason" placeholder="Enter rejection reason..." required></textarea>
-                                    <button type="submit" class="btn-reject">Confirm Rejection</button>
-                                </form>
-                            </div>
-                        {% elif item.status == 'rejected' %}
-                            <form method="post" action="{% url 'moderate_item' item.id %}">
-                                {% csrf_token %}
-                                <input type="hidden" name="action" value="approve">
-                                <button type="submit" class="btn-approve">Approve Anyway</button>
-                            </form>
-                        {% elif item.status == 'approved' %}
-                            <form method="post" action="{% url 'moderate_item' item.id %}">
-                                {% csrf_token %}
-                                <input type="hidden" name="action" value="reject">
-                                <textarea name="rejection_reason" placeholder="Reason for revoking approval..." required style="width:100%;padding:8px;border:1px solid #ddd;border-radius:4px;font-size:13px;min-height:60px;margin-bottom:8px;"></textarea>
-                                <button type="submit" class="btn-reject">Revoke Approval</button>
-                            </form>
-                        {% endif %}
-                    </div>
-                </div>
-            {% endfor %}
-        </div>
-    {% else %}
-        <div class="empty-state">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M9 12l2 2 4-4"></path>
-                <circle cx="12" cy="12" r="10"></circle>
-            </svg>
-            <h3>No {{ status_filter }} listings</h3>
-            <p>{% if status_filter == 'pending' %}All listings have been reviewed.{% else %}No listings in this category.{% endif %}</p>
-        </div>
-    {% endif %}
+    <div class="moderation-grid">
+        {% for item in items %}
+        <article class="moderation-card">
+            {% if item.image %}<img src="{{ item.image.url }}" alt="{{ item.title }}" class="moderation-card-image">
+            {% elif item.images.first %}<img src="{{ item.images.first.image.url }}" alt="{{ item.title }}" class="moderation-card-image">
+            {% else %}<div class="moderation-card-no-image">No image</div>{% endif %}
+            <div class="moderation-card-content">
+                <h2 class="moderation-card-title">{{ item.title }} <span class="status-badge {{ item.status }}">{{ item.get_status_display }}</span></h2>
+                <div class="moderation-card-meta"><strong>Category:</strong> {{ item.get_category_display }}{% if item.subcategory %} / {{ item.subcategory }}{% endif %} &nbsp;·&nbsp; <strong>Price:</strong> {% if item.price %}{{ item.price }} ₸{% else %}{{ item.get_listing_type_display }}{% endif %} &nbsp;·&nbsp; <strong>Type:</strong> {{ item.get_listing_type_display }}</div>
+                <div class="moderation-card-meta"><strong>Owner:</strong> {{ item.owner.email|default:"Unknown" }} &nbsp;·&nbsp; <strong>Created:</strong> {{ item.created_at|date:"d M Y, H:i" }}</div>
+                <p class="moderation-card-description">{{ item.description|truncatewords:30 }}</p>
+                {% if item.status == 'rejected' and item.rejection_reason %}<div class="rejection-reason-display"><strong>Rejection reason:</strong> {{ item.rejection_reason }}</div>{% endif %}
+            </div>
+            <div class="moderation-card-actions">
+                <a href="{% url 'item_detail' item.id %}" class="btn-view">View Details</a>
+                {% if item.status == 'pending' %}
+                    <form method="post" action="{% url 'moderate_item' item.id %}">{% csrf_token %}<input type="hidden" name="action" value="approve"><button type="submit" class="btn-approve">Approve</button></form>
+                    <button type="button" class="btn-reject" onclick="toggleRejectForm({{ item.id }})">Reject</button>
+                    <div id="reject-form-{{ item.id }}" class="rejection-form"><form method="post" action="{% url 'moderate_item' item.id %}">{% csrf_token %}<input type="hidden" name="action" value="reject"><textarea name="rejection_reason" placeholder="Enter rejection reason..." required></textarea><button type="submit" class="btn-reject">Confirm Rejection</button></form></div>
+                {% elif item.status == 'rejected' %}<form method="post" action="{% url 'moderate_item' item.id %}">{% csrf_token %}<input type="hidden" name="action" value="approve"><button type="submit" class="btn-approve">Approve Anyway</button></form>
+                {% elif item.status == 'approved' %}<form method="post" action="{% url 'moderate_item' item.id %}">{% csrf_token %}<input type="hidden" name="action" value="reject"><textarea name="rejection_reason" placeholder="Reason for revoking approval..." required></textarea><button type="submit" class="btn-reject">Revoke Approval</button></form>{% endif %}
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"></path><circle cx="12" cy="12" r="10"></circle></svg><h3>No {{ status_filter }} listings</h3><p>{% if status_filter == 'pending' %}All listings have been reviewed.{% else %}No listings in this category.{% endif %}</p></div>{% endif %}
 </div>
-
-<script>
-function toggleRejectForm(itemId) {
-    const form = document.getElementById('reject-form-' + itemId);
-    form.classList.toggle('show');
-}
-</script>
+<script>function toggleRejectForm(itemId) { document.getElementById('reject-form-' + itemId).classList.toggle('show'); }</script>
 {% endblock %}
