@@ -140,7 +140,7 @@ class ItemForm(forms.ModelForm):
 
 def validate_item_image(file):
     if file.size > 5 * 1024 * 1024: raise ValidationError('Each image must be 5 MB or smaller.')
-    validate_image_file_extension(file, allowed_extensions=['jpg', 'jpeg', 'png', 'webp'])
+    validate_image_file_extension(file)
     try:
         with PillowImage.open(file) as image:
             if image.format not in {'JPEG', 'PNG', 'WEBP'}: raise ValidationError('Use JPEG, PNG, or WebP images.')
