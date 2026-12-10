@@ -74,13 +74,19 @@ class ItemForm(forms.ModelForm):
         template_name = 'django/forms/widgets/clearable_file_input.html'
         
         def __init__(self, attrs=None):
-            if attrs is None:
-                attrs = {}
-            attrs['multiple'] = True
-            attrs['accept'] = 'image/jpeg,image/png,image/webp'
-            super().__init__(attrs)
+            attrs = {**(attrs or {}), 'multiple': True, 'accept': 'image/jpeg,image/png,image/webp'}
+            super().__init__(attrs=attrs)
 
-    images = forms.FileField(
+    class MultiFileField(forms.FileField):
+        """Validate all files returned by a multi-file input."""
+        def clean(self, data, initial=None):
+            if not data:
+                return []
+            if not isinstance(data, (list, tuple)):
+                data = [data]
+            return [super(ItemForm.MultiFileField, self).clean(file, initial) for file in data]
+
+    images = MultiFileField(
         required=False, 
         widget=MultiFileInput(),
         label='Photos (up to 3)'
