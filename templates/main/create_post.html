@@ -10,20 +10,13 @@
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="form-error-banner">{{ form.non_field_errors }}</div>{% endif %}
     {% for field in form %}
-      {% if field.name != 'images' %}
       <div class="listing-field{% if field.errors %} has-errors{% endif %}"{% if field.name == 'subcategory' %} id="subcategoryField"{% elif field.name == 'price' %} id="priceField"{% endif %}>
         <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
         {{ field }}
         {% for error in field.errors %}<div class="form-error">{{ error }}</div>{% endfor %}
       </div>
-      {% endif %}
     {% endfor %}
     {% if item %}<div class="edit-gallery">{% for photo in gallery %}<label><input type="checkbox" name="keep_image" value="{% if photo.id == item.id and not item.images.exists %}legacy{% else %}{{ photo.id }}{% endif %}" checked> Keep photo {{ forloop.counter }} <img src="{{ photo.image.url }}" alt="Current listing photo"></label>{% endfor %}</div>{% endif %}
-    <div class="listing-field">
-      <label for="id_images">Photos (up to 3, JPEG/PNG/WebP)</label>
-      <input id="id_images" type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple>
-      {% for error in form.images.errors %}<div class="form-error">{{ error }}</div>{% endfor %}
-    </div>
     <button class="btn-auth" type="submit">{% if item %}Save changes{% else %}Publish listing{% endif %}</button>
   </form>
 </main>

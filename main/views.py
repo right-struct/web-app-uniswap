@@ -155,6 +155,10 @@ def account(request):
 def create_post(request):
     from .forms import ItemForm
     form = ItemForm(request.POST or None, request.FILES or None)
+    if request.method == 'POST':
+        print(f"FILES: {request.FILES}")
+        print(f"images: {request.FILES.getlist('images')}")
+        print(f"Form errors: {form.errors}")
     if request.method == 'POST' and form.is_valid():
         item = form.save(commit=False)
         item.owner = request.user
