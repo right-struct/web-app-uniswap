@@ -93,6 +93,15 @@ document.addEventListener('DOMContentLoaded', function () {
     let currentSearch = '';
     const subcategoryFilter=document.getElementById('searchSubcategory'),conditionFilter=document.getElementById('searchCondition');
     const initialParams=new URLSearchParams(location.search); currentSearch=initialParams.get('search')||''; currentCategory=initialParams.get('category')||'all'; searchInput.value=currentSearch;
+    const subcategoriesByCategory={books:['textbooks','fiction','nonfiction','notes'],electronics:['laptops','phones','tablets','accessories','monitors','audio'],clothing:['clothing','shoes','bags','merch'],services:['tutoring','design','technical_help','other_services'],other:[]};
+    const subcategoryOptions=Array.from(subcategoryFilter.options).map(option=>({value:option.value,label:option.textContent}));
+    function updateSubcategoryOptions(){
+        const selected=subcategoryFilter.value;
+        const allowed=currentCategory==='all'?subcategoryOptions.slice(1).map(option=>option.value):(subcategoriesByCategory[currentCategory]||[]);
+        subcategoryFilter.replaceChildren(new Option('All subcategories',''),...subcategoryOptions.filter(option=>allowed.includes(option.value)).map(option=>new Option(option.label,option.value)));
+        subcategoryFilter.value=allowed.includes(selected)?selected:'';
+    }
+    updateSubcategoryOptions();
 
     // Helper to render card
     function createCardHTML(item) {
@@ -155,6 +164,7 @@ document.addEventListener('DOMContentLoaded', function () {
             filterPills.forEach(p => p.classList.remove('active'));
             this.classList.add('active');
             currentCategory = this.getAttribute('data-category') || 'all';
+            updateSubcategoryOptions();
             loadItems();
         });
     });

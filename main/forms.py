@@ -79,8 +79,12 @@ class ItemForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        category = (self.data.get(self.add_prefix('category')) if self.is_bound else self.instance.category) or 'other'
-        self.fields['subcategory'].choices = [('', 'Select a subcategory')] + [choice for choices in Item.SUBCATEGORY_CHOICES.values() for choice in choices]
+        # Render the complete option set so the browser can switch choices
+        # immediately when the category changes. clean() still enforces the
+        # selected category's allowed subcategories on submission.
+        self.fields['subcategory'].choices = [('', 'Select a subcategory')] + [
+            choice for choices in Item.SUBCATEGORY_CHOICES.values() for choice in choices
+        ]
         self.fields['price'].required = True
         self.fields['price'].min_value = 0
 
