@@ -70,7 +70,7 @@ class ManagedUserForm(forms.ModelForm):
 class ItemForm(forms.ModelForm):
     class MultiFileInput(forms.ClearableFileInput):
         allow_multiple_selected = True
-    images = forms.FileField(required=False, widget=MultiFileInput(attrs={'multiple': True}))
+    images = forms.FileField(required=False, widget=MultiFileInput(attrs={'multiple': True, 'accept': 'image/jpeg,image/png,image/webp'}))
     subcategory = forms.ChoiceField(required=False)
     class Meta:
         model = Item
@@ -87,6 +87,9 @@ class ItemForm(forms.ModelForm):
         ]
         self.fields['price'].required = True
         self.fields['price'].min_value = 0
+        # Make images field not required for editing existing items
+        if self.instance and self.instance.pk:
+            self.fields['images'].required = False
 
     def clean_price(self):
         listing_type = self.data.get(self.add_prefix('listing_type'), self.instance.listing_type or 'Sale')

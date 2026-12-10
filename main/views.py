@@ -12,6 +12,7 @@ from django.urls import reverse
 from urllib.parse import urlencode
 from django.db.models import Q
 from django.db import transaction
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.files.images import get_image_dimensions
 from django.core.validators import validate_image_file_extension
@@ -240,10 +241,7 @@ def api_items(request):
         if not is_moderator(request.user):
             items = items.filter(status='approved')
         
-        items = items.only(
-            'id', 'title', 'description', 'category', 'subcategory', 'condition',
-            'listing_type', 'price', 'image', 'is_available', 'created_at', 'updated_at', 'contact', 'status'
-        )
+        items = items.defer('description')
 
         if query:
             items = items.filter(
