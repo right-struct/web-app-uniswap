@@ -79,8 +79,7 @@
     <div class="moderation-grid">
         {% for item in items %}
         <article class="moderation-card">
-            {% if item.image %}<img src="{{ item.image.url }}" alt="{{ item.title }}" class="moderation-card-image">
-            {% elif item.images.first %}<img src="{{ item.images.first.image.url }}" alt="{{ item.title }}" class="moderation-card-image">
+            {% if item.gallery_images %}<img src="{{ item.gallery_images.0.data_url }}" alt="{{ item.title }}" class="moderation-card-image">
             {% else %}<div class="moderation-card-no-image">No image</div>{% endif %}
             <div class="moderation-card-content">
                 <h2 class="moderation-card-title">{{ item.title }} <span class="status-badge {{ item.status }}">{{ item.get_status_display }}</span></h2>

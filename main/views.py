@@ -64,11 +64,14 @@ def catalog(request):
     return render(request, 'main/catalog.html', {'categories': Item.CATEGORY_CHOICES, 'subcategories': Item.SUBCATEGORY_CHOICES})
 
 def item_detail(request, item_id):
-    # Moderators can see non-approved items, regular users only see approved
-    if is_moderator(request.user):
-        item = get_object_or_404(Item, pk=item_id, is_available=True)
-    else:
-        item = get_object_or_404(Item, pk=item_id, is_available=True, status='approved')
+    # Listings are public after approval; owners and moderators can preview them earlier.
+    visible = Item.objects.filter(pk=item_id, is_available=True)
+    if not is_moderator(request.user):
+        if request.user.is_authenticated:
+            visible = visible.filter(Q(status='approved') | Q(owner=request.user))
+        else:
+            visible = visible.filter(status='approved')
+    item = get_object_or_404(visible)
     return render(request, 'main/item_detail.html', {'item': item, 'gallery': item.gallery_images(), 'can_view_contact': request.user.is_authenticated, 'can_manage': can_manage_item(request.user, item)})
 
 @login_required
@@ -99,12 +102,13 @@ def edit_item(request, item_id):
             with transaction.atomic():
                 item=form.save()
                 if legacy_keep and item.image and not existing:
-                    item.images.create(image=item.image.name, position=0, is_primary=True)
+                    with item.image.open('rb') as legacy_file:
+                        ItemImage.objects.create(item=item, image_data=legacy_file.read(), image_mime_type=item.image.file.content_type if hasattr(item.image.file, 'content_type') else 'image/jpeg', position=0, is_primary=True)
                     item.image.delete(save=False); item.save(update_fields=['image'])
                 item.images.exclude(pk__in=[photo.pk for photo in kept]).delete()
                 for pos,photo in enumerate(kept):
                     photo.position=pos; photo.is_primary=(pos==0); photo.save(update_fields=['position','is_primary'])
-                for pos,file in enumerate(uploads,start=len(kept)): ItemImage.objects.create(item=item,image=file,position=pos,is_primary=(pos==0 and not kept))
+                for pos,file in enumerate(uploads,start=len(kept)): ItemImage.objects.create(item=item,image_data=file.read(),image_mime_type=file.content_type or 'application/octet-stream',position=pos,is_primary=(pos==0 and not kept))
             return redirect('item_detail', item_id=item.pk)
     return render(request, 'main/create_post.html', {'form': form, 'item': item, 'gallery': item.gallery_images()})
 
@@ -162,7 +166,7 @@ def create_post(request):
         item.status = 'pending'
         item.save()
         for pos, uploaded in enumerate(form.cleaned_data.get('images', [])):
-            ItemImage.objects.create(item=item, image=uploaded, position=pos, is_primary=(pos == 0))
+            ItemImage.objects.create(item=item, image_data=uploaded.read(), image_mime_type=uploaded.content_type or 'application/octet-stream', position=pos, is_primary=(pos == 0))
         messages.success(request, 'Your listing has been submitted for review. It will appear after moderator approval.')
         return redirect('account')
     return render(request, 'main/create_post.html', {'form': form})
@@ -304,8 +308,6 @@ def api_items(request):
             images=request.FILES.getlist('images') or request.FILES.getlist('image')
             if len(images)>3: return JsonResponse({'success':False,'error':'Upload no more than 3 images.'}, status=400)
             for uploaded in images: validate_item_image(uploaded)
-            image=images[0] if images else None
-
             if not title:
                 return JsonResponse({'success': False, 'error': 'Field "title" is required.'}, status=400)
 
@@ -330,11 +332,10 @@ def api_items(request):
                 owner=request.user,
                 listing_type=listing_type,
                 price=price,
-                image=image,
                 status='pending',  # New items require moderation
                 is_available=True
             )
-            for pos, uploaded in enumerate(images): ItemImage.objects.create(item=item, image=uploaded, position=pos, is_primary=(pos == 0))
+            for pos, uploaded in enumerate(images): ItemImage.objects.create(item=item, image_data=uploaded.read(), image_mime_type=uploaded.content_type or 'application/octet-stream', position=pos, is_primary=(pos == 0))
 
             return JsonResponse({'success': True, 'item': item.to_dict()}, status=201)
 
@@ -365,10 +366,13 @@ def api_item_detail(request, item_id):
     if request.method == 'GET':
         # Direct API lookups must follow the same visibility rules as the
         # public item page. Moderators can still inspect all listings.
-        if is_moderator(request.user):
-            item = get_object_or_404(Item, pk=item_id)
-        else:
-            item = get_object_or_404(Item, pk=item_id, is_available=True, status='approved')
+        visible = Item.objects.filter(pk=item_id, is_available=True)
+        if not is_moderator(request.user):
+            if request.user.is_authenticated:
+                visible = visible.filter(Q(status='approved') | Q(owner=request.user))
+            else:
+                visible = visible.filter(status='approved')
+        item = get_object_or_404(visible)
         return JsonResponse({'success': True, 'item': item.to_public_dict(request.user.is_authenticated)}, status=200)
 
     elif request.method in ('PUT', 'PATCH'):
@@ -409,7 +413,7 @@ def api_item_detail(request, item_id):
                 uploads=request.FILES.getlist('images')
                 if item.images.count()+len(uploads)>3: raise ValueError('No more than 3 images are allowed.')
                 for file in uploads: validate_item_image(file)
-                for index,file in enumerate(uploads, item.images.count()): ItemImage.objects.create(item=item,image=file,position=index,is_primary=(index==0))
+                for index,file in enumerate(uploads, item.images.count()): ItemImage.objects.create(item=item,image_data=file.read(),image_mime_type=file.content_type or 'application/octet-stream',position=index,is_primary=(index==0))
             item.save()
             return JsonResponse({'success': True, 'item': item.to_public_dict(True)})
         except (json.JSONDecodeError, ValueError, TypeError, ValidationError) as exc:

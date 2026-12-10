@@ -2,6 +2,8 @@ from django.conf import settings
 from django.db import models
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
+import base64
+import mimetypes
 
 class UserProfile(models.Model):
     ROLE_CHOICES = [('regularUser', 'Regular user'), ('moderator', 'Moderator'), ('admin', 'Admin')]
@@ -76,7 +78,9 @@ class Item(models.Model):
 
     def to_dict(self):
         try:
-            image_url = self.image.url if self.image else None
+            gallery = self.images.all()
+            primary_image = gallery.filter(is_primary=True).first() or gallery.first()
+            image_url = primary_image.data_url if primary_image else (self.image.url if self.image else None)
         except (OSError, ValueError):
             image_url = None
         return {
@@ -116,12 +120,28 @@ class Item(models.Model):
             return related
         return [self] if self.image else []
 
+    @property
+    def data_url(self):
+        if not self.image:
+            return ''
+        mime = mimetypes.guess_type(self.image.name)[0] or 'application/octet-stream'
+        return self.image.url
+
 
 class ItemImage(models.Model):
     item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name='images')
-    image = models.ImageField(upload_to='items/%Y/%m/')
+    image = models.ImageField(upload_to='items/%Y/%m/', blank=True)
+    image_data = models.BinaryField(null=True, blank=True)
+    image_mime_type = models.CharField(max_length=32, blank=True, default='')
     position = models.PositiveSmallIntegerField(default=0)
     is_primary = models.BooleanField(default=False)
 
     class Meta:
         ordering = ['position', 'id']
+
+    @property
+    def data_url(self):
+        if not self.image_data:
+            return self.image.url if self.image else ''
+        encoded = base64.b64encode(bytes(self.image_data)).decode('ascii')
+        return f'data:{self.image_mime_type or "application/octet-stream"};base64,{encoded}'

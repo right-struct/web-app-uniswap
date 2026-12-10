@@ -16,7 +16,7 @@
         {% for error in field.errors %}<div class="form-error">{{ error }}</div>{% endfor %}
       </div>
     {% endfor %}
-    {% if item %}<div class="edit-gallery">{% for photo in gallery %}<label><input type="checkbox" name="keep_image" value="{% if photo.id == item.id and not item.images.exists %}legacy{% else %}{{ photo.id }}{% endif %}" checked> Keep photo {{ forloop.counter }} <img src="{{ photo.image.url }}" alt="Current listing photo"></label>{% endfor %}</div>{% endif %}
+    {% if item %}<div class="edit-gallery">{% for photo in gallery %}<label><input type="checkbox" name="keep_image" value="{% if photo.id == item.id and not item.images.exists %}legacy{% else %}{{ photo.id }}{% endif %}" checked> Keep photo {{ forloop.counter }} <img src="{{ photo.data_url }}" alt="Current listing photo"></label>{% endfor %}</div>{% endif %}
     <button class="btn-auth" type="submit">{% if item %}Save changes{% else %}Publish listing{% endif %}</button>
   </form>
 </main>

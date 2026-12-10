@@ -3,6 +3,17 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 from .models import UserProfile, Item
 
+
+def test_image(name, image_format):
+    from io import BytesIO
+    from PIL import Image
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    buffer = BytesIO()
+    Image.new('RGB', (2, 2), color='red').save(buffer, format=image_format)
+    return SimpleUploadedFile(
+        name, buffer.getvalue(), content_type=f'image/{image_format.lower()}'
+    )
+
 @override_settings(SESSION_COOKIE_SECURE=False, CSRF_COOKIE_SECURE=False)
 class AuthenticationTests(TestCase):
     def setUp(self):
@@ -73,6 +84,7 @@ class ModerationTests(TestCase):
         items = response.json()['items']
         self.assertEqual(len(items), 0)
 
+
     def test_moderator_can_access_moderation_panel(self):
         """Moderators should be able to access the moderation panel."""
         self.client.force_login(self.moderator)
@@ -132,3 +144,51 @@ class ModerationTests(TestCase):
         response = self.client.get('/api/items/')
         items = response.json()['items']
         self.assertEqual(len(items), 0)
+
+
+@override_settings(SESSION_COOKIE_SECURE=False, CSRF_COOKIE_SECURE=False)
+class ListingImageAndVisibilityTests(TestCase):
+    def setUp(self):
+        import tempfile
+        from django.test import override_settings
+        temp_media = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_media.cleanup)
+        media_settings = override_settings(MEDIA_ROOT=temp_media.name)
+        media_settings.enable()
+        self.addCleanup(media_settings.disable)
+        self.user = get_user_model().objects.create_user(
+            username='photo-owner', email='photo-owner@sdu.edu.kz', password='Good-password-123'
+        )
+        UserProfile.objects.create(user=self.user)
+
+    def test_create_post_accepts_multiple_png_jpg_and_shows_gallery(self):
+        self.client.force_login(self.user)
+        response = self.client.post(reverse('create_post'), {
+            'title': 'Photo listing', 'description': 'Test', 'category': 'other',
+            'subcategory': '', 'condition': 'new', 'listing_type': 'Sale',
+            'price': '100', 'contact': 'student@sdu.edu.kz',
+            'images': [test_image('first.png', 'PNG'), test_image('second.jpg', 'JPEG')],
+        })
+        self.assertEqual(response.status_code, 302)
+        item = Item.objects.get(title='Photo listing')
+        photos = list(item.images.all())
+        self.assertEqual(len(photos), 2)
+        self.assertEqual(photos[0].image_data[:8], b'\x89PNG\r\n\x1a\n')
+        self.assertEqual(photos[0].image_mime_type, 'image/png')
+        self.assertTrue(item.to_dict()['image_url'].startswith('data:image/png;base64,'))
+
+        detail = self.client.get(reverse('item_detail', args=[item.pk]))
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, photos[0].data_url)
+        self.assertContains(detail, photos[1].data_url)
+        api_detail = self.client.get(reverse('api_item_detail', args=[item.pk]))
+        self.assertEqual(api_detail.status_code, 200)
+        self.assertTrue(api_detail.json()['item']['image_url'].startswith('data:image/png;base64,'))
+
+    def test_pending_item_detail_is_visible_to_owner_but_not_public(self):
+        item = Item.objects.create(
+            title='Pending', contact='student@sdu.edu.kz', owner=self.user, price=100, status='pending'
+        )
+        self.assertEqual(self.client.get(reverse('item_detail', args=[item.pk])).status_code, 404)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(reverse('item_detail', args=[item.pk])).status_code, 200)

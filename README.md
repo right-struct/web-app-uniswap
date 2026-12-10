@@ -30,14 +30,15 @@ PostgreSQL подключается из `.env` через `DATABASE_URL`; се�
 |---|---|
 | `auth_user` | Стандартная Django User: username, email, password hash, активность и Django permissions flags. Email ограничен уникальным индексом на `LOWER(email)` и проверкой непустого значения. |
 | `main_userprofile` | Связь OneToOne с `auth_user`, роль `regularUser` / `moderator` / `admin`, даты создания и изменения профиля. |
-| `main_item` | Объявление: title, description, category, contact, listing_type, price, image, owner, status (pending/approved/rejected), rejection_reason, is_available, created_at, updated_at. `owner_id` — nullable FK к `auth_user`, старые объявления без владельца допустимы. |
+| `main_item` | Объявление: title, description, category, contact, listing_type, price, owner, status (pending/approved/rejected), rejection_reason, is_available, created_at, updated_at. `owner_id` — nullable FK к `auth_user`, старые объявления без владельца допустимы. |
+| `main_itemimage` | Галерея объявления: `image_data` содержит байты изображения, `image_mime_type` — MIME-тип, `position` — порядок. Фотографии и записи объявления находятся в той же базе PostgreSQL. |
 | `django_session` | Серверные сессии Django. |
 | `auth_group`, `auth_permission`, `auth_user_groups`, `auth_user_user_permissions` | Стандартные группы и разрешения Django. |
 | `django_content_type`, `django_admin_log`, `django_migrations` | Служебные таблицы Django. |
 
 Категории — фиксированные choices: `books`, `electronics`, `clothing`, `services`, `other`. Типы — choices `Sale`, `Swap`, `Looking`, `Free`. Отдельные таблицы не нужны, пока справочники фиксированы; оба значения хранятся в строковых полях `main_item.category` и `main_item.listing_type`.
 
-Фотография одна на объявление, поле `image` — ImageField до 5 MiB, формат проверяется сервером. Файлы сохраняются в `MEDIA_ROOT` (по умолчанию каталог `media/`) и выдаются по `MEDIA_URL=/media/`. Для production раздачу медиа следует настроить на веб-сервере или объектном хранилище.
+Объявление поддерживает до 3 фотографий JPEG, PNG или WebP размером до 5 MiB каждая. Байты изображений хранятся непосредственно в PostgreSQL в `ItemImage.image_data` вместе с MIME-типом; API отдаёт фото в составе объявления как data URL. Новая загрузка не использует локальную папку `media/`. Миграция `0011` переносит доступные старые файлы из локального хранилища в базу. На странице объявления доступны миниатюры для переключения фото.
 
 Миграции `main`: `0001_initial`, `0002_item_updated_at_alter_item_category`, `0003_item_owner_userprofile`, `0004_user_email_constraints`, `0005_item_image_item_listing_type_item_price`, `0006_item_subcategory_condition`, `0007_item_wishlisted_by_indexes`, `0008_alter_item_category`, `0009_item_images_required_price`, `0010_add_moderation_status`.
 
@@ -47,9 +48,9 @@ PostgreSQL подключается из `.env` через `DATABASE_URL`; се�
 
 | Метод | URL | Назначение / доступ |
 |---|---|---|
-| GET | `/api/items/` | Список доступных объявлений; параметры `search`, `category`, `type`. |
-| POST | `/api/items/` | Создать объявление; авторизация обязательна. Поля: `title`, `description`, `category`, `contact`, `type`, `price`, опционально файл `image` (multipart). |
-| GET | `/api/items/<id>/` | Детали объявления, публично. |
+| GET | `/api/items/` | Список доступных объявлений; параметры `search`, `category`, `type`. `image_url` содержит data URL изображения из БД. |
+| POST | `/api/items/` | Создать объявление; авторизация обязательна. Поля: `title`, `description`, `category`, `contact`, `type`, `price`, до 3 файлов `images` (multipart). |
+| GET | `/api/items/<id>/` | Детали объявления, включая `image_url` в формате data URL. |
 | PUT, PATCH | `/api/items/<id>/` | Обновить объявление владельцу; JSON-поля `title`, `description`, `contact`, `category`, `type`, `price`. |
 | DELETE | `/api/items/<id>/` | Пометить объявление недоступным; владелец или moderator/admin. Это soft-delete, строка сохраняется. |
 
@@ -111,7 +112,7 @@ main/migrations/             # история схемы
 main/management/commands/    # ensure_test_accounts
 main/static/main/             # CSS, JavaScript, изображения интерфейса
 templates/main/               # Django HTML-шаблоны
-media/                        # пользовательские изображения (создаётся при загрузке)
+media/                        # старые загруженные файлы; новые фото хранятся в PostgreSQL
 ```
 
 Зависимости включают Django 5.2, `dj-database-url`, `psycopg`, `python-dotenv` и Pillow.
